@@ -719,6 +719,7 @@ export class Sim {
 
     { // impact freeze (hit-stop): the struck enemy and the swing that hit it hold for a few frames; the world clock never stops, so lockstep and party sync are untouched
       const heavy = fin || (swing && (swing.kind === 'heavy' || swing.heavy || swing.kind === 'charge')), hs = (fin ? 0.11 : heavy ? 0.085 : 0.055) + (e.hp - dmg <= 0 ? 0.035 : 0) + (crit ? 0.02 : 0);
+      if (swing) swing.landed = true;   // a swing that connected can't be whiff-punished
       if (swing || fin) { e.freeze = Math.max(e.freeze || 0, hs); e.spark = hs; this.shake = Math.max(this.shake, heavy || crit ? 0.12 : 0.05); if (p && swing && p.swing === swing) p.hs = Math.max(p.hs || 0, hs); }
     }
     e.flash = 0.12; e.hurt = 0.6;                                  // flash is the white blink; hurt times the custom damaged animation (visual only)
@@ -835,7 +836,7 @@ export class Sim {
         e.atk.hit = true;
         if (Math.abs(dx) <= c.enemy.reach + 8 && Math.abs(dy) <= c.laneTol) this.enemyHits(e, p);
       }
-      if (e.atk && e.atk.t >= (e.atk.dur || c.enemy.atkDur)) { e.atk = null; e.atkCd = c.enemy.atkCool; }
+      if (e.atk && e.atk.t >= (e.atk.dur || c.enemy.atkDur)) { e.atk = null; e.atkCd = c.enemy.atkCool; if (!e.boss && e.kind !== 'elite') e.retreat = 0.28; }   // swing done: a short step back to blade range (hit and recover)
       return;
     }
     e.atkCd -= dt;
@@ -863,7 +864,11 @@ export class Sim {
        and if you are standing in its face it steps back first, so the swing lands at the end of the weapon (Dragon's Crown / SoR4 style). */
     const adx = Math.abs(dx), want = tip * SP.want, near = tip * SP.min;
     const cornered = (e.x <= this.bounds.left + 6 && dx > 0) || (e.x >= this.bounds.right - 6 && dx < 0);
-    if (adx < near && !cornered && !e.boss && e.kind !== 'elite') { e.x = this.clampX(e.x - Math.sign(dx || 1) * spd * SP.back * dt); e.moving = true; e.face = dx >= 0 ? 1 : -1; if (e.moving) e.walkT += dt; return; }
+    if (e.retreat > 0) { e.retreat -= dt; if (!cornered) { e.x = this.clampX(e.x - Math.sign(dx || 1) * spd * 0.8 * dt); e.moving = true; } e.face = dx >= 0 ? 1 : -1; if (e.moving) e.walkT += dt; return; }
+    // whiff punish: you swung and are still recovering near its blade: it doesn't wait for its cooldown, it steps in and takes the opening
+    const ps = p.swing, recov = ps && ps.t > (ps.hitAt || 0) + 0.05 && !ps.landed;
+    if (recov && adx < tip * 1.25 && e.atkCd > 0 && e.atkCd < c.enemy.atkCool * 0.8) e.atkCd = 0;
+    if (adx < near && !cornered && !e.boss && e.kind !== 'elite' && !(recov && e.atkCd <= 0)) { e.x = this.clampX(e.x - Math.sign(dx || 1) * spd * SP.back * dt); e.moving = true; e.face = dx >= 0 ? 1 : -1; if (e.moving) e.walkT += dt; return; }
     if (adx > want) { e.x = this.clampX(e.x + Math.sign(dx) * Math.min(adx - want + 0.5, spd * dt)); e.moving = true; }
     if (adx > tip * 0.98) { /* still closing */ }
     else if (Math.abs(dy) <= c.laneTol && e.atkCd <= 0 && p.awe > 0 && e.kind !== 'elite' && !e.boss && this.rng() < p.awe * c.awe.hesitate) { e.hes = c.awe.back; e.atkCd = 0.4; this.text(e.x, e.y - 120, '...', '#cfd8e6', 9); }

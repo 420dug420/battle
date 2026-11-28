@@ -17312,6 +17312,7 @@ void main(){
       };
       {
         const heavy = fin || swing && (swing.kind === "heavy" || swing.heavy || swing.kind === "charge"), hs2 = (fin ? 0.11 : heavy ? 0.085 : 0.055) + (e.hp - dmg <= 0 ? 0.035 : 0) + (crit ? 0.02 : 0);
+        if (swing) swing.landed = true;
         if (swing || fin) {
           e.freeze = Math.max(e.freeze || 0, hs2);
           e.spark = hs2;
@@ -17505,6 +17506,7 @@ void main(){
         if (e.atk && e.atk.t >= (e.atk.dur || c.enemy.atkDur)) {
           e.atk = null;
           e.atkCd = c.enemy.atkCool;
+          if (!e.boss && e.kind !== "elite") e.retreat = 0.28;
         }
         return;
       }
@@ -17554,7 +17556,19 @@ void main(){
       }
       const adx = Math.abs(dx2), want = tip * SP.want, near = tip * SP.min;
       const cornered = e.x <= this.bounds.left + 6 && dx2 > 0 || e.x >= this.bounds.right - 6 && dx2 < 0;
-      if (adx < near && !cornered && !e.boss && e.kind !== "elite") {
+      if (e.retreat > 0) {
+        e.retreat -= dt;
+        if (!cornered) {
+          e.x = this.clampX(e.x - Math.sign(dx2 || 1) * spd * 0.8 * dt);
+          e.moving = true;
+        }
+        e.face = dx2 >= 0 ? 1 : -1;
+        if (e.moving) e.walkT += dt;
+        return;
+      }
+      const ps2 = p.swing, recov = ps2 && ps2.t > (ps2.hitAt || 0) + 0.05 && !ps2.landed;
+      if (recov && adx < tip * 1.25 && e.atkCd > 0 && e.atkCd < c.enemy.atkCool * 0.8) e.atkCd = 0;
+      if (adx < near && !cornered && !e.boss && e.kind !== "elite" && !(recov && e.atkCd <= 0)) {
         e.x = this.clampX(e.x - Math.sign(dx2 || 1) * spd * SP.back * dt);
         e.moving = true;
         e.face = dx2 >= 0 ? 1 : -1;
