@@ -17408,6 +17408,20 @@ void main(){
       }
       const adx = Math.abs(dx2), want = tip * SP.want, near = tip * SP.min;
       const cornered = e.x <= this.bounds.left + 6 && dx2 > 0 || e.x >= this.bounds.right - 6 && dx2 < 0;
+      if (e.flank && Math.sign(e.x - p.x) !== e.flank && !cornered) {
+        const off = (e.y >= p.y ? 1 : -1) * 26, gy = this.clampY(p.y + off) - e.y;
+        if (Math.abs(gy) > 3) {
+          e.y = this.clampY(e.y + Math.sign(gy) * spd * 1.3 * dt);
+          e.moving = true;
+        }
+        if (Math.abs(gy) < 14) {
+          e.x = this.clampX(e.x + e.flank * spd * 1.4 * dt);
+          e.moving = true;
+        }
+        e.face = dx2 >= 0 ? 1 : -1;
+        if (e.moving) e.walkT += dt;
+        return;
+      }
       if (e.retreat > 0) {
         e.retreat -= dt;
         if (!cornered) {
@@ -17654,12 +17668,18 @@ void main(){
         if (!L) by.set(p, L = []);
         L.push([e, (e.atk ? -1e6 : 0) + (p.x - e.x) ** 2 + 4 * (p.y - e.y) ** 2]);
       }
-      for (const L of by.values()) {
+      for (const [p, L] of by) {
         L.sort((a, b) => a[1] - b[1] || a[0].id - b[0].id);
         L.forEach(([e], i15) => {
           e.tok = i15 < K.attackers;
           e.slot = Math.max(0, i15 - K.attackers);
+          if (!e.tok || e.flank && Math.sign(e.x - p.x) === e.flank) e.flank = 0;
         });
+        const A = L.filter(([e]) => e.tok).map(([e]) => e);
+        if (A.length >= 2 && !A.some((e) => e.flank) && !A[1].atk && Math.sign(A[0].x - p.x) === Math.sign(A[1].x - p.x)) {
+          const other = -Math.sign(A[0].x - p.x) || 1, room = other > 0 ? this.bounds.right - p.x : p.x - this.bounds.left;
+          if (room > 90) A[1].flank = other;
+        }
       }
     }
     formStep(dt) {

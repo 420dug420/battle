@@ -869,6 +869,12 @@ export class Sim {
        and if you are standing in its face it steps back first, so the swing lands at the end of the weapon (Dragon's Crown / SoR4 style). */
     const adx = Math.abs(dx), want = tip * SP.want, near = tip * SP.min;
     const cornered = (e.x <= this.bounds.left + 6 && dx > 0) || (e.x >= this.bounds.right - 6 && dx < 0);
+    if (e.flank && Math.sign(e.x - p.x) !== e.flank && !cornered) {   // circling round: step out of the lane, walk past, then fall in on the far side
+      const off = (e.y >= p.y ? 1 : -1) * 26, gy = this.clampY(p.y + off) - e.y;
+      if (Math.abs(gy) > 3) { e.y = this.clampY(e.y + Math.sign(gy) * spd * 1.3 * dt); e.moving = true; }
+      if (Math.abs(gy) < 14) { e.x = this.clampX(e.x + e.flank * spd * 1.4 * dt); e.moving = true; }
+      e.face = dx >= 0 ? 1 : -1; if (e.moving) e.walkT += dt; return;
+    }
     if (e.retreat > 0) { e.retreat -= dt; if (!cornered) { e.x = this.clampX(e.x - Math.sign(dx || 1) * spd * 0.8 * dt); e.moving = true; } e.face = dx >= 0 ? 1 : -1; if (e.moving) e.walkT += dt; return; }
     // whiff punish: you swung and are still recovering near its blade: it doesn't wait for its cooldown, it steps in and takes the opening
     const ps = p.swing, recov = ps && ps.t > (ps.hitAt || 0) + 0.05 && !ps.landed;
@@ -987,7 +993,11 @@ export class Sim {
       if (e.kind === 'elite' || e.boss) continue;                    // elites, knights and generals never wait their turn
       let L = by.get(p); if (!L) by.set(p, L = []); L.push([e, (e.atk ? -1e6 : 0) + (p.x - e.x) ** 2 + 4 * (p.y - e.y) ** 2]);
     }
-    for (const L of by.values()) { L.sort((a, b) => a[1] - b[1] || a[0].id - b[0].id); L.forEach(([e], i) => { e.tok = i < K.attackers; e.slot = Math.max(0, i - K.attackers); }); }
+    for (const [p, L] of by) { L.sort((a, b) => a[1] - b[1] || a[0].id - b[0].id); L.forEach(([e], i) => { e.tok = i < K.attackers; e.slot = Math.max(0, i - K.attackers); if (!e.tok || (e.flank && Math.sign(e.x - p.x) === e.flank)) e.flank = 0; });
+      // flanking (Streets of Rage): if both attackers are on the same side, the second circles round to your other side, so you get pinched instead of queued
+      const A = L.filter(([e]) => e.tok).map(([e]) => e);
+      if (A.length >= 2 && !A.some(e => e.flank) && !A[1].atk && Math.sign(A[0].x - p.x) === Math.sign(A[1].x - p.x)) { const other = -Math.sign(A[0].x - p.x) || 1, room = other > 0 ? this.bounds.right - p.x : p.x - this.bounds.left; if (room > 90) A[1].flank = other; }
+    }
   }
   formStep(dt) {                                                     // the battle line's front walks toward the nearest fighter and halts short of it
     if (this.formX == null) return; const L = this.enemies.filter(e => e.state === 'alive' && e.form); if (!L.length) { this.formX = null; return; }
