@@ -21148,21 +21148,21 @@ void main(){
     };
   };
   var EMPTY_PATH = [];
-  function addIssueToContext(ctx, issueData) {
+  function addIssueToContext(ctx2, issueData) {
     const overrideMap = getErrorMap();
     const issue = makeIssue({
       issueData,
-      data: ctx.data,
-      path: ctx.path,
+      data: ctx2.data,
+      path: ctx2.path,
       errorMaps: [
-        ctx.common.contextualErrorMap,
-        ctx.schemaErrorMap,
+        ctx2.common.contextualErrorMap,
+        ctx2.schemaErrorMap,
         overrideMap,
         overrideMap === errorMap ? void 0 : errorMap
         // then global default map
       ].filter((x) => !!x)
     });
-    ctx.common.issues.push(issue);
+    ctx2.common.issues.push(issue);
   }
   var ParseStatus = class _ParseStatus {
     constructor() {
@@ -21261,11 +21261,11 @@ void main(){
       return this._cachedPath;
     }
   };
-  var handleResult = (ctx, result) => {
+  var handleResult = (ctx2, result) => {
     if (isValid(result)) {
       return { success: true, data: result.value };
     } else {
-      if (!ctx.common.issues.length) {
+      if (!ctx2.common.issues.length) {
         throw new Error("Validation failed but no issues detected.");
       }
       return {
@@ -21273,7 +21273,7 @@ void main(){
         get error() {
           if (this._error)
             return this._error;
-          const error = new ZodError(ctx.common.issues);
+          const error = new ZodError(ctx2.common.issues);
           this._error = error;
           return this._error;
         }
@@ -21289,18 +21289,18 @@ void main(){
     }
     if (errorMap2)
       return { errorMap: errorMap2, description };
-    const customMap = (iss, ctx) => {
+    const customMap = (iss, ctx2) => {
       var _a8, _b;
       const { message } = params;
       if (iss.code === "invalid_enum_value") {
-        return { message: message !== null && message !== void 0 ? message : ctx.defaultError };
+        return { message: message !== null && message !== void 0 ? message : ctx2.defaultError };
       }
-      if (typeof ctx.data === "undefined") {
-        return { message: (_a8 = message !== null && message !== void 0 ? message : required_error) !== null && _a8 !== void 0 ? _a8 : ctx.defaultError };
+      if (typeof ctx2.data === "undefined") {
+        return { message: (_a8 = message !== null && message !== void 0 ? message : required_error) !== null && _a8 !== void 0 ? _a8 : ctx2.defaultError };
       }
       if (iss.code !== "invalid_type")
-        return { message: ctx.defaultError };
-      return { message: (_b = message !== null && message !== void 0 ? message : invalid_type_error) !== null && _b !== void 0 ? _b : ctx.defaultError };
+        return { message: ctx2.defaultError };
+      return { message: (_b = message !== null && message !== void 0 ? message : invalid_type_error) !== null && _b !== void 0 ? _b : ctx2.defaultError };
     };
     return { errorMap: customMap, description };
   }
@@ -21339,8 +21339,8 @@ void main(){
     _getType(input) {
       return getParsedType(input.data);
     }
-    _getOrReturnCtx(input, ctx) {
-      return ctx || {
+    _getOrReturnCtx(input, ctx2) {
+      return ctx2 || {
         common: input.parent.common,
         data: input.data,
         parsedType: getParsedType(input.data),
@@ -21381,7 +21381,7 @@ void main(){
     }
     safeParse(data, params) {
       var _a8;
-      const ctx = {
+      const ctx2 = {
         common: {
           issues: [],
           async: (_a8 = params === null || params === void 0 ? void 0 : params.async) !== null && _a8 !== void 0 ? _a8 : false,
@@ -21393,8 +21393,8 @@ void main(){
         data,
         parsedType: getParsedType(data)
       };
-      const result = this._parseSync({ data, path: ctx.path, parent: ctx });
-      return handleResult(ctx, result);
+      const result = this._parseSync({ data, path: ctx2.path, parent: ctx2 });
+      return handleResult(ctx2, result);
     }
     async parseAsync(data, params) {
       const result = await this.safeParseAsync(data, params);
@@ -21403,7 +21403,7 @@ void main(){
       throw result.error;
     }
     async safeParseAsync(data, params) {
-      const ctx = {
+      const ctx2 = {
         common: {
           issues: [],
           contextualErrorMap: params === null || params === void 0 ? void 0 : params.errorMap,
@@ -21415,9 +21415,9 @@ void main(){
         data,
         parsedType: getParsedType(data)
       };
-      const maybeAsyncResult = this._parse({ data, path: ctx.path, parent: ctx });
+      const maybeAsyncResult = this._parse({ data, path: ctx2.path, parent: ctx2 });
       const result = await (isAsync(maybeAsyncResult) ? maybeAsyncResult : Promise.resolve(maybeAsyncResult));
-      return handleResult(ctx, result);
+      return handleResult(ctx2, result);
     }
     refine(check, message) {
       const getIssueProperties = (val) => {
@@ -21429,9 +21429,9 @@ void main(){
           return message;
         }
       };
-      return this._refinement((val, ctx) => {
+      return this._refinement((val, ctx2) => {
         const result = check(val);
-        const setError = () => ctx.addIssue({
+        const setError = () => ctx2.addIssue({
           code: ZodIssueCode.custom,
           ...getIssueProperties(val)
         });
@@ -21454,9 +21454,9 @@ void main(){
       });
     }
     refinement(check, refinementData) {
-      return this._refinement((val, ctx) => {
+      return this._refinement((val, ctx2) => {
         if (!check(val)) {
-          ctx.addIssue(typeof refinementData === "function" ? refinementData(val, ctx) : refinementData);
+          ctx2.addIssue(typeof refinementData === "function" ? refinementData(val, ctx2) : refinementData);
           return false;
         } else {
           return true;
@@ -21598,21 +21598,21 @@ void main(){
       }
       const parsedType = this._getType(input);
       if (parsedType !== ZodParsedType.string) {
-        const ctx2 = this._getOrReturnCtx(input);
-        addIssueToContext(ctx2, {
+        const ctx3 = this._getOrReturnCtx(input);
+        addIssueToContext(ctx3, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.string,
-          received: ctx2.parsedType
+          received: ctx3.parsedType
         });
         return INVALID;
       }
       const status = new ParseStatus();
-      let ctx = void 0;
+      let ctx2 = void 0;
       for (const check of this._def.checks) {
         if (check.kind === "min") {
           if (input.data.length < check.value) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.too_small,
               minimum: check.value,
               type: "string",
@@ -21624,8 +21624,8 @@ void main(){
           }
         } else if (check.kind === "max") {
           if (input.data.length > check.value) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.too_big,
               maximum: check.value,
               type: "string",
@@ -21639,9 +21639,9 @@ void main(){
           const tooBig = input.data.length > check.value;
           const tooSmall = input.data.length < check.value;
           if (tooBig || tooSmall) {
-            ctx = this._getOrReturnCtx(input, ctx);
+            ctx2 = this._getOrReturnCtx(input, ctx2);
             if (tooBig) {
-              addIssueToContext(ctx, {
+              addIssueToContext(ctx2, {
                 code: ZodIssueCode.too_big,
                 maximum: check.value,
                 type: "string",
@@ -21650,7 +21650,7 @@ void main(){
                 message: check.message
               });
             } else if (tooSmall) {
-              addIssueToContext(ctx, {
+              addIssueToContext(ctx2, {
                 code: ZodIssueCode.too_small,
                 minimum: check.value,
                 type: "string",
@@ -21663,8 +21663,8 @@ void main(){
           }
         } else if (check.kind === "email") {
           if (!emailRegex.test(input.data)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               validation: "email",
               code: ZodIssueCode.invalid_string,
               message: check.message
@@ -21676,8 +21676,8 @@ void main(){
             emojiRegex = new RegExp(_emojiRegex, "u");
           }
           if (!emojiRegex.test(input.data)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               validation: "emoji",
               code: ZodIssueCode.invalid_string,
               message: check.message
@@ -21686,8 +21686,8 @@ void main(){
           }
         } else if (check.kind === "uuid") {
           if (!uuidRegex.test(input.data)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               validation: "uuid",
               code: ZodIssueCode.invalid_string,
               message: check.message
@@ -21696,8 +21696,8 @@ void main(){
           }
         } else if (check.kind === "nanoid") {
           if (!nanoidRegex.test(input.data)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               validation: "nanoid",
               code: ZodIssueCode.invalid_string,
               message: check.message
@@ -21706,8 +21706,8 @@ void main(){
           }
         } else if (check.kind === "cuid") {
           if (!cuidRegex.test(input.data)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               validation: "cuid",
               code: ZodIssueCode.invalid_string,
               message: check.message
@@ -21716,8 +21716,8 @@ void main(){
           }
         } else if (check.kind === "cuid2") {
           if (!cuid2Regex.test(input.data)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               validation: "cuid2",
               code: ZodIssueCode.invalid_string,
               message: check.message
@@ -21726,8 +21726,8 @@ void main(){
           }
         } else if (check.kind === "ulid") {
           if (!ulidRegex.test(input.data)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               validation: "ulid",
               code: ZodIssueCode.invalid_string,
               message: check.message
@@ -21738,8 +21738,8 @@ void main(){
           try {
             new URL(input.data);
           } catch (_a8) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               validation: "url",
               code: ZodIssueCode.invalid_string,
               message: check.message
@@ -21750,8 +21750,8 @@ void main(){
           check.regex.lastIndex = 0;
           const testResult = check.regex.test(input.data);
           if (!testResult) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               validation: "regex",
               code: ZodIssueCode.invalid_string,
               message: check.message
@@ -21762,8 +21762,8 @@ void main(){
           input.data = input.data.trim();
         } else if (check.kind === "includes") {
           if (!input.data.includes(check.value, check.position)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.invalid_string,
               validation: { includes: check.value, position: check.position },
               message: check.message
@@ -21776,8 +21776,8 @@ void main(){
           input.data = input.data.toUpperCase();
         } else if (check.kind === "startsWith") {
           if (!input.data.startsWith(check.value)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.invalid_string,
               validation: { startsWith: check.value },
               message: check.message
@@ -21786,8 +21786,8 @@ void main(){
           }
         } else if (check.kind === "endsWith") {
           if (!input.data.endsWith(check.value)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.invalid_string,
               validation: { endsWith: check.value },
               message: check.message
@@ -21797,8 +21797,8 @@ void main(){
         } else if (check.kind === "datetime") {
           const regex = datetimeRegex(check);
           if (!regex.test(input.data)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.invalid_string,
               validation: "datetime",
               message: check.message
@@ -21808,8 +21808,8 @@ void main(){
         } else if (check.kind === "date") {
           const regex = dateRegex;
           if (!regex.test(input.data)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.invalid_string,
               validation: "date",
               message: check.message
@@ -21819,8 +21819,8 @@ void main(){
         } else if (check.kind === "time") {
           const regex = timeRegex(check);
           if (!regex.test(input.data)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.invalid_string,
               validation: "time",
               message: check.message
@@ -21829,8 +21829,8 @@ void main(){
           }
         } else if (check.kind === "duration") {
           if (!durationRegex.test(input.data)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               validation: "duration",
               code: ZodIssueCode.invalid_string,
               message: check.message
@@ -21839,8 +21839,8 @@ void main(){
           }
         } else if (check.kind === "ip") {
           if (!isValidIP(input.data, check.version)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               validation: "ip",
               code: ZodIssueCode.invalid_string,
               message: check.message
@@ -21849,8 +21849,8 @@ void main(){
           }
         } else if (check.kind === "base64") {
           if (!base64Regex.test(input.data)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               validation: "base64",
               code: ZodIssueCode.invalid_string,
               message: check.message
@@ -22113,21 +22113,21 @@ void main(){
       }
       const parsedType = this._getType(input);
       if (parsedType !== ZodParsedType.number) {
-        const ctx2 = this._getOrReturnCtx(input);
-        addIssueToContext(ctx2, {
+        const ctx3 = this._getOrReturnCtx(input);
+        addIssueToContext(ctx3, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.number,
-          received: ctx2.parsedType
+          received: ctx3.parsedType
         });
         return INVALID;
       }
-      let ctx = void 0;
+      let ctx2 = void 0;
       const status = new ParseStatus();
       for (const check of this._def.checks) {
         if (check.kind === "int") {
           if (!util.isInteger(input.data)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.invalid_type,
               expected: "integer",
               received: "float",
@@ -22138,8 +22138,8 @@ void main(){
         } else if (check.kind === "min") {
           const tooSmall = check.inclusive ? input.data < check.value : input.data <= check.value;
           if (tooSmall) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.too_small,
               minimum: check.value,
               type: "number",
@@ -22152,8 +22152,8 @@ void main(){
         } else if (check.kind === "max") {
           const tooBig = check.inclusive ? input.data > check.value : input.data >= check.value;
           if (tooBig) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.too_big,
               maximum: check.value,
               type: "number",
@@ -22165,8 +22165,8 @@ void main(){
           }
         } else if (check.kind === "multipleOf") {
           if (floatSafeRemainder(input.data, check.value) !== 0) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.not_multiple_of,
               multipleOf: check.value,
               message: check.message
@@ -22175,8 +22175,8 @@ void main(){
           }
         } else if (check.kind === "finite") {
           if (!Number.isFinite(input.data)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.not_finite,
               message: check.message
             });
@@ -22343,22 +22343,22 @@ void main(){
       }
       const parsedType = this._getType(input);
       if (parsedType !== ZodParsedType.bigint) {
-        const ctx2 = this._getOrReturnCtx(input);
-        addIssueToContext(ctx2, {
+        const ctx3 = this._getOrReturnCtx(input);
+        addIssueToContext(ctx3, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.bigint,
-          received: ctx2.parsedType
+          received: ctx3.parsedType
         });
         return INVALID;
       }
-      let ctx = void 0;
+      let ctx2 = void 0;
       const status = new ParseStatus();
       for (const check of this._def.checks) {
         if (check.kind === "min") {
           const tooSmall = check.inclusive ? input.data < check.value : input.data <= check.value;
           if (tooSmall) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.too_small,
               type: "bigint",
               minimum: check.value,
@@ -22370,8 +22370,8 @@ void main(){
         } else if (check.kind === "max") {
           const tooBig = check.inclusive ? input.data > check.value : input.data >= check.value;
           if (tooBig) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.too_big,
               type: "bigint",
               maximum: check.value,
@@ -22382,8 +22382,8 @@ void main(){
           }
         } else if (check.kind === "multipleOf") {
           if (input.data % check.value !== BigInt(0)) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.not_multiple_of,
               multipleOf: check.value,
               message: check.message
@@ -22504,11 +22504,11 @@ void main(){
       }
       const parsedType = this._getType(input);
       if (parsedType !== ZodParsedType.boolean) {
-        const ctx = this._getOrReturnCtx(input);
-        addIssueToContext(ctx, {
+        const ctx2 = this._getOrReturnCtx(input);
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.boolean,
-          received: ctx.parsedType
+          received: ctx2.parsedType
         });
         return INVALID;
       }
@@ -22529,28 +22529,28 @@ void main(){
       }
       const parsedType = this._getType(input);
       if (parsedType !== ZodParsedType.date) {
-        const ctx2 = this._getOrReturnCtx(input);
-        addIssueToContext(ctx2, {
+        const ctx3 = this._getOrReturnCtx(input);
+        addIssueToContext(ctx3, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.date,
-          received: ctx2.parsedType
+          received: ctx3.parsedType
         });
         return INVALID;
       }
       if (isNaN(input.data.getTime())) {
-        const ctx2 = this._getOrReturnCtx(input);
-        addIssueToContext(ctx2, {
+        const ctx3 = this._getOrReturnCtx(input);
+        addIssueToContext(ctx3, {
           code: ZodIssueCode.invalid_date
         });
         return INVALID;
       }
       const status = new ParseStatus();
-      let ctx = void 0;
+      let ctx2 = void 0;
       for (const check of this._def.checks) {
         if (check.kind === "min") {
           if (input.data.getTime() < check.value) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.too_small,
               message: check.message,
               inclusive: true,
@@ -22562,8 +22562,8 @@ void main(){
           }
         } else if (check.kind === "max") {
           if (input.data.getTime() > check.value) {
-            ctx = this._getOrReturnCtx(input, ctx);
-            addIssueToContext(ctx, {
+            ctx2 = this._getOrReturnCtx(input, ctx2);
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.too_big,
               message: check.message,
               inclusive: true,
@@ -22635,11 +22635,11 @@ void main(){
     _parse(input) {
       const parsedType = this._getType(input);
       if (parsedType !== ZodParsedType.symbol) {
-        const ctx = this._getOrReturnCtx(input);
-        addIssueToContext(ctx, {
+        const ctx2 = this._getOrReturnCtx(input);
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.symbol,
-          received: ctx.parsedType
+          received: ctx2.parsedType
         });
         return INVALID;
       }
@@ -22656,11 +22656,11 @@ void main(){
     _parse(input) {
       const parsedType = this._getType(input);
       if (parsedType !== ZodParsedType.undefined) {
-        const ctx = this._getOrReturnCtx(input);
-        addIssueToContext(ctx, {
+        const ctx2 = this._getOrReturnCtx(input);
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.undefined,
-          received: ctx.parsedType
+          received: ctx2.parsedType
         });
         return INVALID;
       }
@@ -22677,11 +22677,11 @@ void main(){
     _parse(input) {
       const parsedType = this._getType(input);
       if (parsedType !== ZodParsedType.null) {
-        const ctx = this._getOrReturnCtx(input);
-        addIssueToContext(ctx, {
+        const ctx2 = this._getOrReturnCtx(input);
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.null,
-          received: ctx.parsedType
+          received: ctx2.parsedType
         });
         return INVALID;
       }
@@ -22726,11 +22726,11 @@ void main(){
   };
   var ZodNever = class extends ZodType {
     _parse(input) {
-      const ctx = this._getOrReturnCtx(input);
-      addIssueToContext(ctx, {
+      const ctx2 = this._getOrReturnCtx(input);
+      addIssueToContext(ctx2, {
         code: ZodIssueCode.invalid_type,
         expected: ZodParsedType.never,
-        received: ctx.parsedType
+        received: ctx2.parsedType
       });
       return INVALID;
     }
@@ -22745,11 +22745,11 @@ void main(){
     _parse(input) {
       const parsedType = this._getType(input);
       if (parsedType !== ZodParsedType.undefined) {
-        const ctx = this._getOrReturnCtx(input);
-        addIssueToContext(ctx, {
+        const ctx2 = this._getOrReturnCtx(input);
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.void,
-          received: ctx.parsedType
+          received: ctx2.parsedType
         });
         return INVALID;
       }
@@ -22764,21 +22764,21 @@ void main(){
   };
   var ZodArray = class _ZodArray extends ZodType {
     _parse(input) {
-      const { ctx, status } = this._processInputParams(input);
+      const { ctx: ctx2, status } = this._processInputParams(input);
       const def = this._def;
-      if (ctx.parsedType !== ZodParsedType.array) {
-        addIssueToContext(ctx, {
+      if (ctx2.parsedType !== ZodParsedType.array) {
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.array,
-          received: ctx.parsedType
+          received: ctx2.parsedType
         });
         return INVALID;
       }
       if (def.exactLength !== null) {
-        const tooBig = ctx.data.length > def.exactLength.value;
-        const tooSmall = ctx.data.length < def.exactLength.value;
+        const tooBig = ctx2.data.length > def.exactLength.value;
+        const tooSmall = ctx2.data.length < def.exactLength.value;
         if (tooBig || tooSmall) {
-          addIssueToContext(ctx, {
+          addIssueToContext(ctx2, {
             code: tooBig ? ZodIssueCode.too_big : ZodIssueCode.too_small,
             minimum: tooSmall ? def.exactLength.value : void 0,
             maximum: tooBig ? def.exactLength.value : void 0,
@@ -22791,8 +22791,8 @@ void main(){
         }
       }
       if (def.minLength !== null) {
-        if (ctx.data.length < def.minLength.value) {
-          addIssueToContext(ctx, {
+        if (ctx2.data.length < def.minLength.value) {
+          addIssueToContext(ctx2, {
             code: ZodIssueCode.too_small,
             minimum: def.minLength.value,
             type: "array",
@@ -22804,8 +22804,8 @@ void main(){
         }
       }
       if (def.maxLength !== null) {
-        if (ctx.data.length > def.maxLength.value) {
-          addIssueToContext(ctx, {
+        if (ctx2.data.length > def.maxLength.value) {
+          addIssueToContext(ctx2, {
             code: ZodIssueCode.too_big,
             maximum: def.maxLength.value,
             type: "array",
@@ -22816,15 +22816,15 @@ void main(){
           status.dirty();
         }
       }
-      if (ctx.common.async) {
-        return Promise.all([...ctx.data].map((item, i15) => {
-          return def.type._parseAsync(new ParseInputLazyPath(ctx, item, ctx.path, i15));
+      if (ctx2.common.async) {
+        return Promise.all([...ctx2.data].map((item, i15) => {
+          return def.type._parseAsync(new ParseInputLazyPath(ctx2, item, ctx2.path, i15));
         })).then((result2) => {
           return ParseStatus.mergeArray(status, result2);
         });
       }
-      const result = [...ctx.data].map((item, i15) => {
-        return def.type._parseSync(new ParseInputLazyPath(ctx, item, ctx.path, i15));
+      const result = [...ctx2.data].map((item, i15) => {
+        return def.type._parseSync(new ParseInputLazyPath(ctx2, item, ctx2.path, i15));
       });
       return ParseStatus.mergeArray(status, result);
     }
@@ -22906,19 +22906,19 @@ void main(){
     _parse(input) {
       const parsedType = this._getType(input);
       if (parsedType !== ZodParsedType.object) {
-        const ctx2 = this._getOrReturnCtx(input);
-        addIssueToContext(ctx2, {
+        const ctx3 = this._getOrReturnCtx(input);
+        addIssueToContext(ctx3, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.object,
-          received: ctx2.parsedType
+          received: ctx3.parsedType
         });
         return INVALID;
       }
-      const { status, ctx } = this._processInputParams(input);
+      const { status, ctx: ctx2 } = this._processInputParams(input);
       const { shape, keys: shapeKeys } = this._getCached();
       const extraKeys = [];
       if (!(this._def.catchall instanceof ZodNever && this._def.unknownKeys === "strip")) {
-        for (const key in ctx.data) {
+        for (const key in ctx2.data) {
           if (!shapeKeys.includes(key)) {
             extraKeys.push(key);
           }
@@ -22927,11 +22927,11 @@ void main(){
       const pairs = [];
       for (const key of shapeKeys) {
         const keyValidator = shape[key];
-        const value = ctx.data[key];
+        const value = ctx2.data[key];
         pairs.push({
           key: { status: "valid", value: key },
-          value: keyValidator._parse(new ParseInputLazyPath(ctx, value, ctx.path, key)),
-          alwaysSet: key in ctx.data
+          value: keyValidator._parse(new ParseInputLazyPath(ctx2, value, ctx2.path, key)),
+          alwaysSet: key in ctx2.data
         });
       }
       if (this._def.catchall instanceof ZodNever) {
@@ -22940,12 +22940,12 @@ void main(){
           for (const key of extraKeys) {
             pairs.push({
               key: { status: "valid", value: key },
-              value: { status: "valid", value: ctx.data[key] }
+              value: { status: "valid", value: ctx2.data[key] }
             });
           }
         } else if (unknownKeys === "strict") {
           if (extraKeys.length > 0) {
-            addIssueToContext(ctx, {
+            addIssueToContext(ctx2, {
               code: ZodIssueCode.unrecognized_keys,
               keys: extraKeys
             });
@@ -22958,18 +22958,18 @@ void main(){
       } else {
         const catchall = this._def.catchall;
         for (const key of extraKeys) {
-          const value = ctx.data[key];
+          const value = ctx2.data[key];
           pairs.push({
             key: { status: "valid", value: key },
             value: catchall._parse(
-              new ParseInputLazyPath(ctx, value, ctx.path, key)
+              new ParseInputLazyPath(ctx2, value, ctx2.path, key)
               //, ctx.child(key), value, getParsedType(value)
             ),
-            alwaysSet: key in ctx.data
+            alwaysSet: key in ctx2.data
           });
         }
       }
-      if (ctx.common.async) {
+      if (ctx2.common.async) {
         return Promise.resolve().then(async () => {
           const syncPairs = [];
           for (const pair of pairs) {
@@ -22998,9 +22998,9 @@ void main(){
         ...this._def,
         unknownKeys: "strict",
         ...message !== void 0 ? {
-          errorMap: (issue, ctx) => {
+          errorMap: (issue, ctx2) => {
             var _a8, _b, _c2, _d2;
-            const defaultError = (_c2 = (_b = (_a8 = this._def).errorMap) === null || _b === void 0 ? void 0 : _b.call(_a8, issue, ctx).message) !== null && _c2 !== void 0 ? _c2 : ctx.defaultError;
+            const defaultError = (_c2 = (_b = (_a8 = this._def).errorMap) === null || _b === void 0 ? void 0 : _b.call(_a8, issue, ctx2).message) !== null && _c2 !== void 0 ? _c2 : ctx2.defaultError;
             if (issue.code === "unrecognized_keys")
               return {
                 message: (_d2 = errorUtil.errToObj(message).message) !== null && _d2 !== void 0 ? _d2 : defaultError
@@ -23229,7 +23229,7 @@ void main(){
   };
   var ZodUnion = class extends ZodType {
     _parse(input) {
-      const { ctx } = this._processInputParams(input);
+      const { ctx: ctx2 } = this._processInputParams(input);
       const options = this._def.options;
       function handleResults(results) {
         for (const result of results) {
@@ -23239,31 +23239,31 @@ void main(){
         }
         for (const result of results) {
           if (result.result.status === "dirty") {
-            ctx.common.issues.push(...result.ctx.common.issues);
+            ctx2.common.issues.push(...result.ctx.common.issues);
             return result.result;
           }
         }
         const unionErrors = results.map((result) => new ZodError(result.ctx.common.issues));
-        addIssueToContext(ctx, {
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_union,
           unionErrors
         });
         return INVALID;
       }
-      if (ctx.common.async) {
+      if (ctx2.common.async) {
         return Promise.all(options.map(async (option) => {
           const childCtx = {
-            ...ctx,
+            ...ctx2,
             common: {
-              ...ctx.common,
+              ...ctx2.common,
               issues: []
             },
             parent: null
           };
           return {
             result: await option._parseAsync({
-              data: ctx.data,
-              path: ctx.path,
+              data: ctx2.data,
+              path: ctx2.path,
               parent: childCtx
             }),
             ctx: childCtx
@@ -23274,16 +23274,16 @@ void main(){
         const issues = [];
         for (const option of options) {
           const childCtx = {
-            ...ctx,
+            ...ctx2,
             common: {
-              ...ctx.common,
+              ...ctx2.common,
               issues: []
             },
             parent: null
           };
           const result = option._parseSync({
-            data: ctx.data,
-            path: ctx.path,
+            data: ctx2.data,
+            path: ctx2.path,
             parent: childCtx
           });
           if (result.status === "valid") {
@@ -23296,11 +23296,11 @@ void main(){
           }
         }
         if (dirty) {
-          ctx.common.issues.push(...dirty.ctx.common.issues);
+          ctx2.common.issues.push(...dirty.ctx.common.issues);
           return dirty.result;
         }
         const unionErrors = issues.map((issues2) => new ZodError(issues2));
-        addIssueToContext(ctx, {
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_union,
           unionErrors
         });
@@ -23351,37 +23351,37 @@ void main(){
   };
   var ZodDiscriminatedUnion = class _ZodDiscriminatedUnion extends ZodType {
     _parse(input) {
-      const { ctx } = this._processInputParams(input);
-      if (ctx.parsedType !== ZodParsedType.object) {
-        addIssueToContext(ctx, {
+      const { ctx: ctx2 } = this._processInputParams(input);
+      if (ctx2.parsedType !== ZodParsedType.object) {
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.object,
-          received: ctx.parsedType
+          received: ctx2.parsedType
         });
         return INVALID;
       }
       const discriminator = this.discriminator;
-      const discriminatorValue = ctx.data[discriminator];
+      const discriminatorValue = ctx2.data[discriminator];
       const option = this.optionsMap.get(discriminatorValue);
       if (!option) {
-        addIssueToContext(ctx, {
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_union_discriminator,
           options: Array.from(this.optionsMap.keys()),
           path: [discriminator]
         });
         return INVALID;
       }
-      if (ctx.common.async) {
+      if (ctx2.common.async) {
         return option._parseAsync({
-          data: ctx.data,
-          path: ctx.path,
-          parent: ctx
+          data: ctx2.data,
+          path: ctx2.path,
+          parent: ctx2
         });
       } else {
         return option._parseSync({
-          data: ctx.data,
-          path: ctx.path,
-          parent: ctx
+          data: ctx2.data,
+          path: ctx2.path,
+          parent: ctx2
         });
       }
     }
@@ -23465,14 +23465,14 @@ void main(){
   }
   var ZodIntersection = class extends ZodType {
     _parse(input) {
-      const { status, ctx } = this._processInputParams(input);
+      const { status, ctx: ctx2 } = this._processInputParams(input);
       const handleParsed = (parsedLeft, parsedRight) => {
         if (isAborted(parsedLeft) || isAborted(parsedRight)) {
           return INVALID;
         }
         const merged = mergeValues(parsedLeft.value, parsedRight.value);
         if (!merged.valid) {
-          addIssueToContext(ctx, {
+          addIssueToContext(ctx2, {
             code: ZodIssueCode.invalid_intersection_types
           });
           return INVALID;
@@ -23482,28 +23482,28 @@ void main(){
         }
         return { status: status.value, value: merged.data };
       };
-      if (ctx.common.async) {
+      if (ctx2.common.async) {
         return Promise.all([
           this._def.left._parseAsync({
-            data: ctx.data,
-            path: ctx.path,
-            parent: ctx
+            data: ctx2.data,
+            path: ctx2.path,
+            parent: ctx2
           }),
           this._def.right._parseAsync({
-            data: ctx.data,
-            path: ctx.path,
-            parent: ctx
+            data: ctx2.data,
+            path: ctx2.path,
+            parent: ctx2
           })
         ]).then(([left, right]) => handleParsed(left, right));
       } else {
         return handleParsed(this._def.left._parseSync({
-          data: ctx.data,
-          path: ctx.path,
-          parent: ctx
+          data: ctx2.data,
+          path: ctx2.path,
+          parent: ctx2
         }), this._def.right._parseSync({
-          data: ctx.data,
-          path: ctx.path,
-          parent: ctx
+          data: ctx2.data,
+          path: ctx2.path,
+          parent: ctx2
         }));
       }
     }
@@ -23518,17 +23518,17 @@ void main(){
   };
   var ZodTuple = class _ZodTuple extends ZodType {
     _parse(input) {
-      const { status, ctx } = this._processInputParams(input);
-      if (ctx.parsedType !== ZodParsedType.array) {
-        addIssueToContext(ctx, {
+      const { status, ctx: ctx2 } = this._processInputParams(input);
+      if (ctx2.parsedType !== ZodParsedType.array) {
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.array,
-          received: ctx.parsedType
+          received: ctx2.parsedType
         });
         return INVALID;
       }
-      if (ctx.data.length < this._def.items.length) {
-        addIssueToContext(ctx, {
+      if (ctx2.data.length < this._def.items.length) {
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.too_small,
           minimum: this._def.items.length,
           inclusive: true,
@@ -23538,8 +23538,8 @@ void main(){
         return INVALID;
       }
       const rest = this._def.rest;
-      if (!rest && ctx.data.length > this._def.items.length) {
-        addIssueToContext(ctx, {
+      if (!rest && ctx2.data.length > this._def.items.length) {
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.too_big,
           maximum: this._def.items.length,
           inclusive: true,
@@ -23548,13 +23548,13 @@ void main(){
         });
         status.dirty();
       }
-      const items = [...ctx.data].map((item, itemIndex) => {
+      const items = [...ctx2.data].map((item, itemIndex) => {
         const schema = this._def.items[itemIndex] || this._def.rest;
         if (!schema)
           return null;
-        return schema._parse(new ParseInputLazyPath(ctx, item, ctx.path, itemIndex));
+        return schema._parse(new ParseInputLazyPath(ctx2, item, ctx2.path, itemIndex));
       }).filter((x) => !!x);
-      if (ctx.common.async) {
+      if (ctx2.common.async) {
         return Promise.all(items).then((results) => {
           return ParseStatus.mergeArray(status, results);
         });
@@ -23591,26 +23591,26 @@ void main(){
       return this._def.valueType;
     }
     _parse(input) {
-      const { status, ctx } = this._processInputParams(input);
-      if (ctx.parsedType !== ZodParsedType.object) {
-        addIssueToContext(ctx, {
+      const { status, ctx: ctx2 } = this._processInputParams(input);
+      if (ctx2.parsedType !== ZodParsedType.object) {
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.object,
-          received: ctx.parsedType
+          received: ctx2.parsedType
         });
         return INVALID;
       }
       const pairs = [];
       const keyType = this._def.keyType;
       const valueType = this._def.valueType;
-      for (const key in ctx.data) {
+      for (const key in ctx2.data) {
         pairs.push({
-          key: keyType._parse(new ParseInputLazyPath(ctx, key, ctx.path, key)),
-          value: valueType._parse(new ParseInputLazyPath(ctx, ctx.data[key], ctx.path, key)),
-          alwaysSet: key in ctx.data
+          key: keyType._parse(new ParseInputLazyPath(ctx2, key, ctx2.path, key)),
+          value: valueType._parse(new ParseInputLazyPath(ctx2, ctx2.data[key], ctx2.path, key)),
+          alwaysSet: key in ctx2.data
         });
       }
-      if (ctx.common.async) {
+      if (ctx2.common.async) {
         return ParseStatus.mergeObjectAsync(status, pairs);
       } else {
         return ParseStatus.mergeObjectSync(status, pairs);
@@ -23644,24 +23644,24 @@ void main(){
       return this._def.valueType;
     }
     _parse(input) {
-      const { status, ctx } = this._processInputParams(input);
-      if (ctx.parsedType !== ZodParsedType.map) {
-        addIssueToContext(ctx, {
+      const { status, ctx: ctx2 } = this._processInputParams(input);
+      if (ctx2.parsedType !== ZodParsedType.map) {
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.map,
-          received: ctx.parsedType
+          received: ctx2.parsedType
         });
         return INVALID;
       }
       const keyType = this._def.keyType;
       const valueType = this._def.valueType;
-      const pairs = [...ctx.data.entries()].map(([key, value], index) => {
+      const pairs = [...ctx2.data.entries()].map(([key, value], index) => {
         return {
-          key: keyType._parse(new ParseInputLazyPath(ctx, key, ctx.path, [index, "key"])),
-          value: valueType._parse(new ParseInputLazyPath(ctx, value, ctx.path, [index, "value"]))
+          key: keyType._parse(new ParseInputLazyPath(ctx2, key, ctx2.path, [index, "key"])),
+          value: valueType._parse(new ParseInputLazyPath(ctx2, value, ctx2.path, [index, "value"]))
         };
       });
-      if (ctx.common.async) {
+      if (ctx2.common.async) {
         const finalMap = /* @__PURE__ */ new Map();
         return Promise.resolve().then(async () => {
           for (const pair of pairs) {
@@ -23704,19 +23704,19 @@ void main(){
   };
   var ZodSet = class _ZodSet extends ZodType {
     _parse(input) {
-      const { status, ctx } = this._processInputParams(input);
-      if (ctx.parsedType !== ZodParsedType.set) {
-        addIssueToContext(ctx, {
+      const { status, ctx: ctx2 } = this._processInputParams(input);
+      if (ctx2.parsedType !== ZodParsedType.set) {
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.set,
-          received: ctx.parsedType
+          received: ctx2.parsedType
         });
         return INVALID;
       }
       const def = this._def;
       if (def.minSize !== null) {
-        if (ctx.data.size < def.minSize.value) {
-          addIssueToContext(ctx, {
+        if (ctx2.data.size < def.minSize.value) {
+          addIssueToContext(ctx2, {
             code: ZodIssueCode.too_small,
             minimum: def.minSize.value,
             type: "set",
@@ -23728,8 +23728,8 @@ void main(){
         }
       }
       if (def.maxSize !== null) {
-        if (ctx.data.size > def.maxSize.value) {
-          addIssueToContext(ctx, {
+        if (ctx2.data.size > def.maxSize.value) {
+          addIssueToContext(ctx2, {
             code: ZodIssueCode.too_big,
             maximum: def.maxSize.value,
             type: "set",
@@ -23752,8 +23752,8 @@ void main(){
         }
         return { status: status.value, value: parsedSet };
       }
-      const elements = [...ctx.data.values()].map((item, i15) => valueType._parse(new ParseInputLazyPath(ctx, item, ctx.path, i15)));
-      if (ctx.common.async) {
+      const elements = [...ctx2.data.values()].map((item, i15) => valueType._parse(new ParseInputLazyPath(ctx2, item, ctx2.path, i15)));
+      if (ctx2.common.async) {
         return Promise.all(elements).then((elements2) => finalizeSet(elements2));
       } else {
         return finalizeSet(elements);
@@ -23793,22 +23793,22 @@ void main(){
       this.validate = this.implement;
     }
     _parse(input) {
-      const { ctx } = this._processInputParams(input);
-      if (ctx.parsedType !== ZodParsedType.function) {
-        addIssueToContext(ctx, {
+      const { ctx: ctx2 } = this._processInputParams(input);
+      if (ctx2.parsedType !== ZodParsedType.function) {
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.function,
-          received: ctx.parsedType
+          received: ctx2.parsedType
         });
         return INVALID;
       }
       function makeArgsIssue(args, error) {
         return makeIssue({
           data: args,
-          path: ctx.path,
+          path: ctx2.path,
           errorMaps: [
-            ctx.common.contextualErrorMap,
-            ctx.schemaErrorMap,
+            ctx2.common.contextualErrorMap,
+            ctx2.schemaErrorMap,
             getErrorMap(),
             errorMap
           ].filter((x) => !!x),
@@ -23821,10 +23821,10 @@ void main(){
       function makeReturnsIssue(returns, error) {
         return makeIssue({
           data: returns,
-          path: ctx.path,
+          path: ctx2.path,
           errorMaps: [
-            ctx.common.contextualErrorMap,
-            ctx.schemaErrorMap,
+            ctx2.common.contextualErrorMap,
+            ctx2.schemaErrorMap,
             getErrorMap(),
             errorMap
           ].filter((x) => !!x),
@@ -23834,8 +23834,8 @@ void main(){
           }
         });
       }
-      const params = { errorMap: ctx.common.contextualErrorMap };
-      const fn2 = ctx.data;
+      const params = { errorMap: ctx2.common.contextualErrorMap };
+      const fn2 = ctx2.data;
       if (this._def.returns instanceof ZodPromise) {
         const me = this;
         return OK(async function(...args) {
@@ -23907,9 +23907,9 @@ void main(){
       return this._def.getter();
     }
     _parse(input) {
-      const { ctx } = this._processInputParams(input);
+      const { ctx: ctx2 } = this._processInputParams(input);
       const lazySchema = this._def.getter();
-      return lazySchema._parse({ data: ctx.data, path: ctx.path, parent: ctx });
+      return lazySchema._parse({ data: ctx2.data, path: ctx2.path, parent: ctx2 });
     }
   };
   ZodLazy.create = (getter, params) => {
@@ -23922,9 +23922,9 @@ void main(){
   var ZodLiteral = class extends ZodType {
     _parse(input) {
       if (input.data !== this._def.value) {
-        const ctx = this._getOrReturnCtx(input);
-        addIssueToContext(ctx, {
-          received: ctx.data,
+        const ctx2 = this._getOrReturnCtx(input);
+        addIssueToContext(ctx2, {
+          received: ctx2.data,
           code: ZodIssueCode.invalid_literal,
           expected: this._def.value
         });
@@ -23957,11 +23957,11 @@ void main(){
     }
     _parse(input) {
       if (typeof input.data !== "string") {
-        const ctx = this._getOrReturnCtx(input);
+        const ctx2 = this._getOrReturnCtx(input);
         const expectedValues = this._def.values;
-        addIssueToContext(ctx, {
+        addIssueToContext(ctx2, {
           expected: util.joinValues(expectedValues),
-          received: ctx.parsedType,
+          received: ctx2.parsedType,
           code: ZodIssueCode.invalid_type
         });
         return INVALID;
@@ -23970,10 +23970,10 @@ void main(){
         __classPrivateFieldSet(this, _ZodEnum_cache, new Set(this._def.values));
       }
       if (!__classPrivateFieldGet(this, _ZodEnum_cache).has(input.data)) {
-        const ctx = this._getOrReturnCtx(input);
+        const ctx2 = this._getOrReturnCtx(input);
         const expectedValues = this._def.values;
-        addIssueToContext(ctx, {
-          received: ctx.data,
+        addIssueToContext(ctx2, {
+          received: ctx2.data,
           code: ZodIssueCode.invalid_enum_value,
           options: expectedValues
         });
@@ -24027,12 +24027,12 @@ void main(){
     }
     _parse(input) {
       const nativeEnumValues = util.getValidEnumValues(this._def.values);
-      const ctx = this._getOrReturnCtx(input);
-      if (ctx.parsedType !== ZodParsedType.string && ctx.parsedType !== ZodParsedType.number) {
+      const ctx2 = this._getOrReturnCtx(input);
+      if (ctx2.parsedType !== ZodParsedType.string && ctx2.parsedType !== ZodParsedType.number) {
         const expectedValues = util.objectValues(nativeEnumValues);
-        addIssueToContext(ctx, {
+        addIssueToContext(ctx2, {
           expected: util.joinValues(expectedValues),
-          received: ctx.parsedType,
+          received: ctx2.parsedType,
           code: ZodIssueCode.invalid_type
         });
         return INVALID;
@@ -24042,8 +24042,8 @@ void main(){
       }
       if (!__classPrivateFieldGet(this, _ZodNativeEnum_cache).has(input.data)) {
         const expectedValues = util.objectValues(nativeEnumValues);
-        addIssueToContext(ctx, {
-          received: ctx.data,
+        addIssueToContext(ctx2, {
+          received: ctx2.data,
           code: ZodIssueCode.invalid_enum_value,
           options: expectedValues
         });
@@ -24068,20 +24068,20 @@ void main(){
       return this._def.type;
     }
     _parse(input) {
-      const { ctx } = this._processInputParams(input);
-      if (ctx.parsedType !== ZodParsedType.promise && ctx.common.async === false) {
-        addIssueToContext(ctx, {
+      const { ctx: ctx2 } = this._processInputParams(input);
+      if (ctx2.parsedType !== ZodParsedType.promise && ctx2.common.async === false) {
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.promise,
-          received: ctx.parsedType
+          received: ctx2.parsedType
         });
         return INVALID;
       }
-      const promisified = ctx.parsedType === ZodParsedType.promise ? ctx.data : Promise.resolve(ctx.data);
+      const promisified = ctx2.parsedType === ZodParsedType.promise ? ctx2.data : Promise.resolve(ctx2.data);
       return OK(promisified.then((data) => {
         return this._def.type.parseAsync(data, {
-          path: ctx.path,
-          errorMap: ctx.common.contextualErrorMap
+          path: ctx2.path,
+          errorMap: ctx2.common.contextualErrorMap
         });
       }));
     }
@@ -24101,11 +24101,11 @@ void main(){
       return this._def.schema._def.typeName === ZodFirstPartyTypeKind.ZodEffects ? this._def.schema.sourceType() : this._def.schema;
     }
     _parse(input) {
-      const { status, ctx } = this._processInputParams(input);
+      const { status, ctx: ctx2 } = this._processInputParams(input);
       const effect = this._def.effect || null;
       const checkCtx = {
         addIssue: (arg) => {
-          addIssueToContext(ctx, arg);
+          addIssueToContext(ctx2, arg);
           if (arg.fatal) {
             status.abort();
           } else {
@@ -24113,20 +24113,20 @@ void main(){
           }
         },
         get path() {
-          return ctx.path;
+          return ctx2.path;
         }
       };
       checkCtx.addIssue = checkCtx.addIssue.bind(checkCtx);
       if (effect.type === "preprocess") {
-        const processed = effect.transform(ctx.data, checkCtx);
-        if (ctx.common.async) {
+        const processed = effect.transform(ctx2.data, checkCtx);
+        if (ctx2.common.async) {
           return Promise.resolve(processed).then(async (processed2) => {
             if (status.value === "aborted")
               return INVALID;
             const result = await this._def.schema._parseAsync({
               data: processed2,
-              path: ctx.path,
-              parent: ctx
+              path: ctx2.path,
+              parent: ctx2
             });
             if (result.status === "aborted")
               return INVALID;
@@ -24141,8 +24141,8 @@ void main(){
             return INVALID;
           const result = this._def.schema._parseSync({
             data: processed,
-            path: ctx.path,
-            parent: ctx
+            path: ctx2.path,
+            parent: ctx2
           });
           if (result.status === "aborted")
             return INVALID;
@@ -24156,7 +24156,7 @@ void main(){
       if (effect.type === "refinement") {
         const executeRefinement = (acc) => {
           const result = effect.refinement(acc, checkCtx);
-          if (ctx.common.async) {
+          if (ctx2.common.async) {
             return Promise.resolve(result);
           }
           if (result instanceof Promise) {
@@ -24164,11 +24164,11 @@ void main(){
           }
           return acc;
         };
-        if (ctx.common.async === false) {
+        if (ctx2.common.async === false) {
           const inner = this._def.schema._parseSync({
-            data: ctx.data,
-            path: ctx.path,
-            parent: ctx
+            data: ctx2.data,
+            path: ctx2.path,
+            parent: ctx2
           });
           if (inner.status === "aborted")
             return INVALID;
@@ -24177,7 +24177,7 @@ void main(){
           executeRefinement(inner.value);
           return { status: status.value, value: inner.value };
         } else {
-          return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((inner) => {
+          return this._def.schema._parseAsync({ data: ctx2.data, path: ctx2.path, parent: ctx2 }).then((inner) => {
             if (inner.status === "aborted")
               return INVALID;
             if (inner.status === "dirty")
@@ -24189,11 +24189,11 @@ void main(){
         }
       }
       if (effect.type === "transform") {
-        if (ctx.common.async === false) {
+        if (ctx2.common.async === false) {
           const base = this._def.schema._parseSync({
-            data: ctx.data,
-            path: ctx.path,
-            parent: ctx
+            data: ctx2.data,
+            path: ctx2.path,
+            parent: ctx2
           });
           if (!isValid(base))
             return base;
@@ -24203,7 +24203,7 @@ void main(){
           }
           return { status: status.value, value: result };
         } else {
-          return this._def.schema._parseAsync({ data: ctx.data, path: ctx.path, parent: ctx }).then((base) => {
+          return this._def.schema._parseAsync({ data: ctx2.data, path: ctx2.path, parent: ctx2 }).then((base) => {
             if (!isValid(base))
               return base;
             return Promise.resolve(effect.transform(base.value, checkCtx)).then((result) => ({ status: status.value, value: result }));
@@ -24269,15 +24269,15 @@ void main(){
   };
   var ZodDefault = class extends ZodType {
     _parse(input) {
-      const { ctx } = this._processInputParams(input);
-      let data = ctx.data;
-      if (ctx.parsedType === ZodParsedType.undefined) {
+      const { ctx: ctx2 } = this._processInputParams(input);
+      let data = ctx2.data;
+      if (ctx2.parsedType === ZodParsedType.undefined) {
         data = this._def.defaultValue();
       }
       return this._def.innerType._parse({
         data,
-        path: ctx.path,
-        parent: ctx
+        path: ctx2.path,
+        parent: ctx2
       });
     }
     removeDefault() {
@@ -24294,11 +24294,11 @@ void main(){
   };
   var ZodCatch = class extends ZodType {
     _parse(input) {
-      const { ctx } = this._processInputParams(input);
+      const { ctx: ctx2 } = this._processInputParams(input);
       const newCtx = {
-        ...ctx,
+        ...ctx2,
         common: {
-          ...ctx.common,
+          ...ctx2.common,
           issues: []
         }
       };
@@ -24349,11 +24349,11 @@ void main(){
     _parse(input) {
       const parsedType = this._getType(input);
       if (parsedType !== ZodParsedType.nan) {
-        const ctx = this._getOrReturnCtx(input);
-        addIssueToContext(ctx, {
+        const ctx2 = this._getOrReturnCtx(input);
+        addIssueToContext(ctx2, {
           code: ZodIssueCode.invalid_type,
           expected: ZodParsedType.nan,
-          received: ctx.parsedType
+          received: ctx2.parsedType
         });
         return INVALID;
       }
@@ -24369,12 +24369,12 @@ void main(){
   var BRAND = Symbol("zod_brand");
   var ZodBranded = class extends ZodType {
     _parse(input) {
-      const { ctx } = this._processInputParams(input);
-      const data = ctx.data;
+      const { ctx: ctx2 } = this._processInputParams(input);
+      const data = ctx2.data;
       return this._def.type._parse({
         data,
-        path: ctx.path,
-        parent: ctx
+        path: ctx2.path,
+        parent: ctx2
       });
     }
     unwrap() {
@@ -24383,13 +24383,13 @@ void main(){
   };
   var ZodPipeline = class _ZodPipeline extends ZodType {
     _parse(input) {
-      const { status, ctx } = this._processInputParams(input);
-      if (ctx.common.async) {
+      const { status, ctx: ctx2 } = this._processInputParams(input);
+      if (ctx2.common.async) {
         const handleAsync = async () => {
           const inResult = await this._def.in._parseAsync({
-            data: ctx.data,
-            path: ctx.path,
-            parent: ctx
+            data: ctx2.data,
+            path: ctx2.path,
+            parent: ctx2
           });
           if (inResult.status === "aborted")
             return INVALID;
@@ -24399,17 +24399,17 @@ void main(){
           } else {
             return this._def.out._parseAsync({
               data: inResult.value,
-              path: ctx.path,
-              parent: ctx
+              path: ctx2.path,
+              parent: ctx2
             });
           }
         };
         return handleAsync();
       } else {
         const inResult = this._def.in._parseSync({
-          data: ctx.data,
-          path: ctx.path,
-          parent: ctx
+          data: ctx2.data,
+          path: ctx2.path,
+          parent: ctx2
         });
         if (inResult.status === "aborted")
           return INVALID;
@@ -24422,8 +24422,8 @@ void main(){
         } else {
           return this._def.out._parseSync({
             data: inResult.value,
-            path: ctx.path,
-            parent: ctx
+            path: ctx2.path,
+            parent: ctx2
           });
         }
       }
@@ -24460,13 +24460,13 @@ void main(){
   };
   function custom(check, params = {}, fatal) {
     if (check)
-      return ZodAny.create().superRefine((data, ctx) => {
+      return ZodAny.create().superRefine((data, ctx2) => {
         var _a8, _b;
         if (!check(data)) {
           const p = typeof params === "function" ? params(data) : typeof params === "string" ? { message: params } : params;
           const _fatal = (_b = (_a8 = p.fatal) !== null && _a8 !== void 0 ? _a8 : fatal) !== null && _b !== void 0 ? _b : true;
           const p2 = typeof p === "string" ? { message: p } : p;
-          ctx.addIssue({ code: "custom", ...p2, fatal: _fatal });
+          ctx2.addIssue({ code: "custom", ...p2, fatal: _fatal });
         }
       });
     return ZodAny.create();
@@ -24963,8 +24963,8 @@ void main(){
           if (n <= 30) return multiplyLong(x, y);
           n = Math.ceil(n / 2);
           var b = x.slice(n), a = x.slice(0, n), d = y.slice(n), c = y.slice(0, n);
-          var ac = multiplyKaratsuba(a, c), bd2 = multiplyKaratsuba(b, d), abcd = multiplyKaratsuba(addAny(a, b), addAny(c, d));
-          var product = addAny(addAny(ac, shiftLeft(subtract2(subtract2(abcd, ac), bd2), n)), shiftLeft(bd2, 2 * n));
+          var ac2 = multiplyKaratsuba(a, c), bd2 = multiplyKaratsuba(b, d), abcd = multiplyKaratsuba(addAny(a, b), addAny(c, d));
+          var product = addAny(addAny(ac2, shiftLeft(subtract2(subtract2(abcd, ac2), bd2), n)), shiftLeft(bd2, 2 * n));
           trim(product);
           return product;
         }
@@ -30561,6 +30561,137 @@ void main(){
     return cv;
   }
 
+  // game/sfx.js
+  var ac = null;
+  var master = null;
+  var noiseBuf = null;
+  var muted = false;
+  try {
+    muted = localStorage.getItem("pw_mute") === "1";
+  } catch (e) {
+  }
+  function ctx() {
+    if (ac) return ac;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    ac = new AC();
+    master = ac.createGain();
+    master.gain.value = muted ? 0 : 0.55;
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.ratio.value = 6;
+    master.connect(comp);
+    comp.connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.6, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i15 = 0; i15 < d.length; i15++) d[i15] = Math.random() * 2 - 1;
+    return ac;
+  }
+  function unlock() {
+    const a = ctx();
+    if (a && a.state === "suspended") a.resume();
+  }
+  function toggleMute() {
+    muted = !muted;
+    try {
+      localStorage.setItem("pw_mute", muted ? "1" : "0");
+    } catch (e) {
+    }
+    if (master) master.gain.value = muted ? 0 : 0.55;
+    return muted;
+  }
+  function noise(t02, dur, f02, f1, q, vol, type = "bandpass") {
+    const s = ac.createBufferSource();
+    s.buffer = noiseBuf;
+    const f = ac.createBiquadFilter();
+    f.type = type;
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f02, t02);
+    f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t02 + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(vol, t02);
+    g.gain.exponentialRampToValueAtTime(1e-3, t02 + dur);
+    s.connect(f);
+    f.connect(g);
+    g.connect(master);
+    s.start(t02);
+    s.stop(t02 + dur + 0.02);
+  }
+  function tone(t02, dur, f02, f1, vol, type = "sine") {
+    const o = ac.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(f02, t02);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t02 + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(vol, t02);
+    g.gain.exponentialRampToValueAtTime(1e-3, t02 + dur);
+    o.connect(g);
+    g.connect(master);
+    o.start(t02);
+    o.stop(t02 + dur + 0.02);
+  }
+  var last = {};
+  function play(name, k = 1) {
+    if (muted) return;
+    const a = ctx();
+    if (!a || a.state !== "running") return;
+    const t = a.currentTime;
+    if (last[name] && t - last[name] < 0.035) return;
+    last[name] = t;
+    const v2 = Math.min(1.4, k), j = 0.92 + Math.random() * 0.16;
+    switch (name) {
+      case "swing":
+        noise(t, 0.16, 900 * j, 2600 * j, 1.2, 0.18 * v2);
+        break;
+      case "heavyswing":
+        noise(t, 0.26, 500 * j, 1800 * j, 1, 0.24 * v2);
+        break;
+      case "hit":
+        noise(t, 0.09, 1800 * j, 300, 0.8, 0.5 * v2, "lowpass");
+        tone(t, 0.12, 150 * j, 55, 0.55 * v2);
+        break;
+      case "crit":
+        noise(t, 0.14, 2400 * j, 260, 0.7, 0.6 * v2, "lowpass");
+        tone(t, 0.2, 120 * j, 40, 0.7 * v2);
+        tone(t, 0.08, 1400 * j, 900, 0.12 * v2, "square");
+        break;
+      case "clang":
+        tone(t, 0.45, 1650 * j, 1500, 0.16, "triangle");
+        tone(t, 0.35, 2470 * j, 2300, 0.1, "triangle");
+        tone(t, 0.25, 3300 * j, 3100, 0.06);
+        noise(t, 0.05, 5e3, 2e3, 2, 0.3);
+        break;
+      case "parry":
+        tone(t, 0.6, 1980 * j, 1900, 0.18, "triangle");
+        tone(t, 0.5, 2960 * j, 2900, 0.12, "triangle");
+        noise(t, 0.06, 6e3, 2500, 2, 0.35);
+        tone(t + 0.05, 0.3, 990, 990, 0.06);
+        break;
+      case "block":
+        noise(t, 0.08, 700 * j, 200, 1, 0.45, "lowpass");
+        tone(t, 0.1, 210 * j, 120, 0.3, "square");
+        break;
+      case "hurt":
+        noise(t, 0.12, 1200 * j, 250, 0.9, 0.55, "lowpass");
+        tone(t, 0.18, 110 * j, 50, 0.6);
+        break;
+      case "kill":
+        noise(t, 0.35, 600 * j, 80, 0.7, 0.4, "lowpass");
+        tone(t, 0.4, 90 * j, 35, 0.5);
+        break;
+      case "break":
+        noise(t, 0.3, 3500 * j, 600, 1.5, 0.4);
+        tone(t, 0.25, 700, 300, 0.12, "square");
+        break;
+      case "level":
+        [523, 659, 784, 1047].forEach((f, i15) => tone(t + i15 * 0.09, 0.35, f, f, 0.12, "triangle"));
+        break;
+      case "step":
+        noise(t, 0.05, 400 * j, 150, 1, 0.06, "lowpass");
+        break;
+    }
+  }
+
   // game/cloud.js
   function makeCloud() {
     let token = null, timer = null, pending = null, lastSent = "";
@@ -30962,6 +31093,35 @@ void main(){
         }
         setTimeout(step, 250);
       })();
+    }, soundWatch = function() {
+      for (const t of sim.texts) {
+        if (seenT.has(t)) continue;
+        seenT.add(t);
+        const s = String(t.text || "");
+        if (s.startsWith("PARRY")) play("parry");
+        else if (s === "CLASH") play("clang");
+        else if (s.startsWith("BLOCK") || s.startsWith("SHIELD")) play("block");
+        else if (s.includes("BREAK")) play("break");
+        else if (s.startsWith("CRIT")) play("crit");
+        else if (/^-\d/.test(s) && t.col !== "#ff7a6a") play("hit", (t.size || 10) / 10);
+      }
+      for (const q of sim.players) {
+        const sw2 = q.swing || q.bash || q.skill;
+        if (sw2 && lastSw.get(q) !== sw2) play(sw2.kind === "heavy" || q.bash || q.skill ? "heavyswing" : "swing");
+        lastSw.set(q, sw2 || null);
+        const h = q.hurt || 0, ph2 = lastHurt.get(q) || 0;
+        if (h > ph2 + 0.3) play("hurt");
+        lastHurt.set(q, h);
+      }
+      for (const e of sim.enemies) if ((e.state === "dead" || e.state === "dying") && !deadIds.has(e.id)) {
+        deadIds.add(e.id);
+        play("kill");
+      }
+      if (deadIds.size > 400) deadIds.clear();
+      for (const L of sim.lvlFx || []) if (!seenLv.has(L)) {
+        seenLv.add(L);
+        if (L.t < 0.25) play("level");
+      }
     }, drawFigure = function(f) {
       PW_STAT.drawn++;
       const id = f.cacheId, calm = id != null && !f.swing && !f.st && !(f.flash > 0) && !(f.hurt > 0) && !f.dead && !f.gx && !f.gv && !f.woundedPose && !(f.z > 0);
@@ -31004,20 +31164,20 @@ void main(){
         dx2 = ent.dx;
         dy = ent.dy;
       }
-      ctx.save();
-      ctx.globalAlpha = f.alpha == null ? 1 : f.alpha;
+      ctx2.save();
+      ctx2.globalAlpha = f.alpha == null ? 1 : f.alpha;
       if (!f.noShadow) {
-        ctx.fillStyle = "rgba(0,0,0,.38)";
-        ctx.beginPath();
-        ctx.ellipse(Math.round(f.x), Math.round(f.y), 17, 4.5, 0, 0, 7);
-        ctx.fill();
+        ctx2.fillStyle = "rgba(0,0,0,.38)";
+        ctx2.beginPath();
+        ctx2.ellipse(Math.round(f.x), Math.round(f.y), 17, 4.5, 0, 0, 7);
+        ctx2.fill();
       }
-      ctx.translate(Math.round(f.x), Math.round(f.y - (f.z || 0)));
-      ctx.scale(f.face, 1);
-      ctx.imageSmoothingEnabled = false;
-      for (const [ox2, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ctx.drawImage(B, dx2 + ox2, dy + oy);
-      ctx.drawImage(A, dx2, dy);
-      ctx.restore();
+      ctx2.translate(Math.round(f.x), Math.round(f.y - (f.z || 0)));
+      ctx2.scale(f.face, 1);
+      ctx2.imageSmoothingEnabled = false;
+      for (const [ox2, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) ctx2.drawImage(B, dx2 + ox2, dy + oy);
+      ctx2.drawImage(A, dx2, dy);
+      ctx2.restore();
     }, smoothFrom = function() {
       SM = [];
       for (const L of [live.players, live.enemies, live.allies]) for (const o of L) SM.push([o, o.x, o.y, o.z || 0]);
@@ -31057,7 +31217,7 @@ void main(){
       hx2.globalAlpha = 1;
     }, label = function(text, x, y, col, size) {
       if (hudOn) {
-        hx2.globalAlpha = ctx.globalAlpha;
+        hx2.globalAlpha = ctx2.globalAlpha;
         hx2.font = (size || 10) + "px " + FONT;
         hx2.textAlign = "center";
         hx2.lineWidth = 3;
@@ -31068,13 +31228,13 @@ void main(){
         hx2.globalAlpha = 1;
         return;
       }
-      ctx.font = (size || 10) + "px " + FONT;
-      ctx.textAlign = "center";
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "#14101c";
-      ctx.strokeText(text, Math.round(x), Math.round(y));
-      ctx.fillStyle = col;
-      ctx.fillText(text, Math.round(x), Math.round(y));
+      ctx2.font = (size || 10) + "px " + FONT;
+      ctx2.textAlign = "center";
+      ctx2.lineWidth = 3;
+      ctx2.strokeStyle = "#14101c";
+      ctx2.strokeText(text, Math.round(x), Math.round(y));
+      ctx2.fillStyle = col;
+      ctx2.fillText(text, Math.round(x), Math.round(y));
     }, typing = function(e) {
       const t = e.target, tag = t && t.tagName;
       if (tag === "SELECT") return true;
@@ -31262,24 +31422,24 @@ void main(){
       PORTRAITS.set(key, url);
       return url;
     }, render = function() {
-      ctx.imageSmoothingEnabled = false;
+      ctx2.imageSmoothingEnabled = false;
       hudBegin();
       hudOn = !(pb && pb.zoom);
-      ctx.save();
+      ctx2.save();
       if (pb && pb.zoom) {
         const W2 = cv.width, H = cv.height, z2 = 2, zx = Math.max(W2 / z2 / 2, Math.min(W2 - W2 / z2 / 2, pb.zoom.x)), zy = Math.max(H / z2 / 2, Math.min(H - H / z2 / 2, pb.zoom.y));
-        ctx.translate(W2 / 2, H / 2);
-        ctx.scale(z2, z2);
-        ctx.translate(-zx, -zy);
+        ctx2.translate(W2 / 2, H / 2);
+        ctx2.scale(z2, z2);
+        ctx2.translate(-zx, -zy);
       }
       if (sim.shake > 0) {
         const m = Math.min(1, sim.shake / 0.12), a = sim.t * 90;
-        ctx.translate(Math.round(Math.sin(a) * 4 * m), Math.round(Math.cos(a * 1.3) * 2.5 * m));
+        ctx2.translate(Math.round(Math.sin(a) * 4 * m), Math.round(Math.cos(a * 1.3) * 2.5 * m));
       }
       const V = sim.view;
       if (V) {
-        ctx.translate(0, V.oy);
-        ctx.scale(V.z, V.z);
+        ctx2.translate(0, V.oy);
+        ctx2.scale(V.z, V.z);
         const k = hudCv.width / CFG.W;
         hx2.setTransform(k * V.z, 0, 0, k * V.z, 0, k * V.oy);
       }
@@ -31289,25 +31449,25 @@ void main(){
           fieldBg = makeBattleBg(Math.ceil(CFG.W / V.z), Math.ceil(CFG.H / V.z) + 2, -V.oy / V.z);
           fieldBg.key = key;
         }
-        ctx.drawImage(fieldBg, 0, Math.floor(-V.oy / V.z));
-      } else ctx.drawImage(runui && runui.inCamp() ? runui.campBg : bg2, 0, 0);
-      if (runui && runui.active) runui.drawBack(ctx);
+        ctx2.drawImage(fieldBg, 0, Math.floor(-V.oy / V.z));
+      } else ctx2.drawImage(runui && runui.inCamp() ? runui.campBg : bg2, 0, 0);
+      if (runui && runui.active) runui.drawBack(ctx2);
       const p = sim.player, w = sim.weaponInfo();
       const dbg = $("dbg").checked;
       if (dbg) {
-        ctx.strokeStyle = "rgba(255,255,255,.28)";
-        ctx.setLineDash([5, 4]);
-        ctx.lineWidth = 1;
+        ctx2.strokeStyle = "rgba(255,255,255,.28)";
+        ctx2.setLineDash([5, 4]);
+        ctx2.lineWidth = 1;
         [CFG.band.top, CFG.band.bottom].forEach((y) => {
-          ctx.beginPath();
-          ctx.moveTo(0, y + 0.5);
-          ctx.lineTo(640, y + 0.5);
-          ctx.stroke();
+          ctx2.beginPath();
+          ctx2.moveTo(0, y + 0.5);
+          ctx2.lineTo(640, y + 0.5);
+          ctx2.stroke();
         });
-        ctx.setLineDash([]);
-        ctx.fillStyle = "rgba(240,195,90,.16)";
+        ctx2.setLineDash([]);
+        ctx2.fillStyle = "rgba(240,195,90,.16)";
         const x02 = p.face > 0 ? p.x : p.x - (w.reach + 8);
-        ctx.fillRect(x02, p.y - CFG.laneTol, w.reach + 8, CFG.laneTol * 2);
+        ctx2.fillRect(x02, p.y - CFG.laneTol, w.reach + 8, CFG.laneTol * 2);
       }
       const list = sim.players.map((q) => ({ kind: "p", q, y: q.y })).concat(sim.enemies.map((e) => ({ kind: "e", e, y: e.y - (e.state === "dying" ? 0.5 : 0) }))).concat(sim.allies.map((a) => ({ kind: "a", a, y: a.y - (a.state === "dying" ? 0.5 : 0) })));
       const CA = runui && runui.campActors ? runui.campActors() : [];
@@ -31403,13 +31563,13 @@ void main(){
             }));
           } else {
             if (target === e) {
-              ctx.strokeStyle = "rgba(240,195,90,.9)";
-              ctx.setLineDash([4, 3]);
-              ctx.lineWidth = 1.5;
-              ctx.beginPath();
-              ctx.ellipse(Math.round(e.x), Math.round(e.y), 22, 6, 0, 0, 7);
-              ctx.stroke();
-              ctx.setLineDash([]);
+              ctx2.strokeStyle = "rgba(240,195,90,.9)";
+              ctx2.setLineDash([4, 3]);
+              ctx2.lineWidth = 1.5;
+              ctx2.beginPath();
+              ctx2.ellipse(Math.round(e.x), Math.round(e.y), 22, 6, 0, 0, 7);
+              ctx2.stroke();
+              ctx2.setLineDash([]);
             }
             const aDur = e.atk && e.atk.dur || CFG.enemy.atkDur, aHit = e.atk && e.atk.hitAt || CFG.enemy.atkHitAt;
             const atk = e.atk ? { t: e.atk.t, dur: aDur, dur0: aDur, hitAt: aHit, extra: 0 } : null;
@@ -31450,15 +31610,15 @@ void main(){
         const quiet = e.form && e.hp >= e.maxHp && !e.boss && !e.broken && !(e.wounded > 0);
         if (quiet) continue;
         const x = Math.round(e.x), y = Math.round(e.y - (e.z || 0)) - 128;
-        ctx.fillStyle = "#14101c";
-        ctx.fillRect(x - 15, y - 1, 30, 6);
-        ctx.fillStyle = "#d65a4a";
-        ctx.fillRect(x - 14, y, Math.round(28 * e.hp / e.maxHp), 4);
+        ctx2.fillStyle = "#14101c";
+        ctx2.fillRect(x - 15, y - 1, 30, 6);
+        ctx2.fillStyle = "#d65a4a";
+        ctx2.fillRect(x - 14, y, Math.round(28 * e.hp / e.maxHp), 4);
         if (e.durMax > 0) {
-          ctx.fillStyle = "#14101c";
-          ctx.fillRect(x - 15, y + 6, 30, 4);
-          ctx.fillStyle = e.broken ? "#5a3a3a" : "#7fb0d9";
-          ctx.fillRect(x - 14, y + 7, Math.round(28 * e.dur / e.durMax), 2);
+          ctx2.fillStyle = "#14101c";
+          ctx2.fillRect(x - 15, y + 6, 30, 4);
+          ctx2.fillStyle = e.broken ? "#5a3a3a" : "#7fb0d9";
+          ctx2.fillRect(x - 14, y + 7, Math.round(28 * e.dur / e.durMax), 2);
         }
         label(e.hp + "/" + e.maxHp, x, y - 4, "#f4ecd8", 9);
         let ty = y - 14;
@@ -31469,72 +31629,72 @@ void main(){
         if (e.wounded > 0) {
           label("WOUNDED " + e.wounded.toFixed(1), x, ty, "#ffd27a", 9);
           ty -= 10;
-          ctx.fillStyle = "#14101c";
-          ctx.fillRect(x - 15, ty + 6, 30, 3);
-          ctx.fillStyle = "#ffd27a";
-          ctx.fillRect(x - 14, ty + 7, Math.round(28 * e.wounded / CFG.woundedDur), 1);
+          ctx2.fillStyle = "#14101c";
+          ctx2.fillRect(x - 15, ty + 6, 30, 3);
+          ctx2.fillStyle = "#ffd27a";
+          ctx2.fillRect(x - 14, ty + 7, Math.round(28 * e.wounded / CFG.woundedDur), 1);
         }
         if (e.flee) label("FLEEING", x, ty, "#9fd0ff", 9);
         if (e.kind && e.kind !== "soldier" && e.kind !== "fodder") label(((CFG.kinds[e.kind] || {}).name || e.kind).toUpperCase(), x, y + 16, e.kind === "elite" || e.boss ? "#ff9a6a" : "#cfd8e6", e.boss ? 10 : 8);
         if (e.atk && e.atk.heavy && !e.atk.hit) {
           const u = Math.min(1, e.atk.t / (e.atk.hitAt || 1));
-          ctx.strokeStyle = "rgba(255,90,74," + (0.35 + 0.5 * u) + ")";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.ellipse(Math.round(e.x), Math.round(e.y), 26, 8, 0, 0, 7);
-          ctx.stroke();
+          ctx2.strokeStyle = "rgba(255,90,74," + (0.35 + 0.5 * u) + ")";
+          ctx2.lineWidth = 2;
+          ctx2.beginPath();
+          ctx2.ellipse(Math.round(e.x), Math.round(e.y), 26, 8, 0, 0, 7);
+          ctx2.stroke();
           label("HEAVY: PARRY IT", x, y - 24, "#ff7a6a", 9);
         }
       }
       for (const a of sim.allies) if (a.state === "alive") {
         const x = Math.round(a.x), y = Math.round(a.y) - 128;
-        ctx.fillStyle = "#14101c";
-        ctx.fillRect(x - 15, y - 1, 30, 6);
-        ctx.fillStyle = "#6fd07a";
-        ctx.fillRect(x - 14, y, Math.round(28 * a.hp / a.maxHp), 4);
+        ctx2.fillStyle = "#14101c";
+        ctx2.fillRect(x - 15, y - 1, 30, 6);
+        ctx2.fillStyle = "#6fd07a";
+        ctx2.fillRect(x - 14, y, Math.round(28 * a.hp / a.maxHp), 4);
         label(a.name.split(" ")[0], x, y - 4, "#cfe8cf", 9);
       }
-      ctx.strokeStyle = "#ffe9a8";
-      ctx.lineWidth = 2;
+      ctx2.strokeStyle = "#ffe9a8";
+      ctx2.lineWidth = 2;
       for (const q of sim.proj || []) {
         const m = Math.sqrt(q.vx * q.vx + q.vy * q.vy) || 1;
-        ctx.beginPath();
-        ctx.moveTo(Math.round(q.x), Math.round(q.y - 46));
-        ctx.lineTo(Math.round(q.x - q.vx / m * 9), Math.round(q.y - 46 - q.vy / m * 9));
-        ctx.stroke();
+        ctx2.beginPath();
+        ctx2.moveTo(Math.round(q.x), Math.round(q.y - 46));
+        ctx2.lineTo(Math.round(q.x - q.vx / m * 9), Math.round(q.y - 46 - q.vy / m * 9));
+        ctx2.stroke();
       }
       if (sim.lastClash && sim.t - sim.lastClash.at < 0.28) {
         const u = (sim.t - sim.lastClash.at) / 0.28;
-        ctx.strokeStyle = "rgba(255,231,160," + (1 - u) + ")";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(Math.round(sim.lastClash.x), Math.round(p.y), CFG.clash.wave.radius * u, CFG.clash.wave.radius * u * 0.3, 0, 0, 7);
-        ctx.stroke();
+        ctx2.strokeStyle = "rgba(255,231,160," + (1 - u) + ")";
+        ctx2.lineWidth = 2;
+        ctx2.beginPath();
+        ctx2.ellipse(Math.round(sim.lastClash.x), Math.round(p.y), CFG.clash.wave.radius * u, CFG.clash.wave.radius * u * 0.3, 0, 0, 7);
+        ctx2.stroke();
       }
       if (aim.x != null && !pb) {
         const X = aim.x, Y = aim.y;
-        ctx.strokeStyle = "rgba(255,240,200,.85)";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.arc(X, Y, 5, 0, 7);
-        ctx.moveTo(X - 9, Y);
-        ctx.lineTo(X - 3, Y);
-        ctx.moveTo(X + 3, Y);
-        ctx.lineTo(X + 9, Y);
-        ctx.moveTo(X, Y - 9);
-        ctx.lineTo(X, Y - 3);
-        ctx.moveTo(X, Y + 3);
-        ctx.lineTo(X, Y + 9);
-        ctx.stroke();
+        ctx2.strokeStyle = "rgba(255,240,200,.85)";
+        ctx2.lineWidth = 1;
+        ctx2.beginPath();
+        ctx2.arc(X, Y, 5, 0, 7);
+        ctx2.moveTo(X - 9, Y);
+        ctx2.lineTo(X - 3, Y);
+        ctx2.moveTo(X + 3, Y);
+        ctx2.lineTo(X + 9, Y);
+        ctx2.moveTo(X, Y - 9);
+        ctx2.lineTo(X, Y - 3);
+        ctx2.moveTo(X, Y + 3);
+        ctx2.lineTo(X, Y + 9);
+        ctx2.stroke();
       }
       for (const f of sim.fx) {
-        ctx.globalAlpha = Math.max(0, f.life / f.max);
-        ctx.fillStyle = f.col;
-        ctx.fillRect(Math.round(f.x), Math.round(f.y), f.size, f.size);
+        ctx2.globalAlpha = Math.max(0, f.life / f.max);
+        ctx2.fillStyle = f.col;
+        ctx2.fillRect(Math.round(f.x), Math.round(f.y), f.size, f.size);
       }
-      ctx.globalAlpha = 1;
+      ctx2.globalAlpha = 1;
       for (const t of sim.texts) {
-        ctx.globalAlpha = Math.min(1, t.life / 0.3);
+        ctx2.globalAlpha = Math.min(1, t.life / 0.3);
         label(t.text, t.x, t.y, t.col, t.size + 2);
       }
       for (const L of sim.lvlFx || []) {
@@ -31543,144 +31703,145 @@ void main(){
         const u = Math.min(1, L.t / L.max), a = u < 0.12 ? u / 0.12 : u > 0.72 ? Math.max(0, (1 - u) / 0.28) : 1, pop = u < 0.14 ? 1 + (0.14 - u) * 3 : 1;
         for (let i15 = 0; i15 < 12; i15++) {
           const k = (u * 1.4 + i15 / 12) % 1, mx = q.x + Math.sin(i15 * 2.399 + u * 6) * (10 + 10 * k), my = q.y - 40 - k * 90;
-          ctx.globalAlpha = a * (1 - k);
-          ctx.fillStyle = i15 % 3 ? "#ffd84a" : "#fff4b0";
-          ctx.fillRect(Math.round(mx), Math.round(my), i15 % 4 ? 1 : 2, i15 % 4 ? 1 : 2);
+          ctx2.globalAlpha = a * (1 - k);
+          ctx2.fillStyle = i15 % 3 ? "#ffd84a" : "#fff4b0";
+          ctx2.fillRect(Math.round(mx), Math.round(my), i15 % 4 ? 1 : 2, i15 % 4 ? 1 : 2);
         }
         const y = q.y - 138 - u * 34 - (q.z || 0);
-        ctx.globalAlpha = a;
+        ctx2.globalAlpha = a;
         label("LEVEL UP!", q.x, y, u * 8 % 1 < 0.5 ? "#ffd84a" : "#fff0a0", Math.round(13 * pop));
       }
-      ctx.globalAlpha = 1;
+      ctx2.globalAlpha = 1;
       for (const q of sim.players) if (q.hook) {
         const hx0 = q.x + q.hook.dir * 12, hy = q.y - 62 - (q.z || 0), tx2 = q.hook.x;
-        ctx.strokeStyle = "#2a1e14";
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.moveTo(hx0, hy);
-        ctx.lineTo(tx2, hy + 2);
-        ctx.stroke();
-        ctx.strokeStyle = "#9a7a4a";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(hx0, hy);
-        ctx.lineTo(tx2, hy + 2);
-        ctx.stroke();
-        ctx.fillStyle = "#14101c";
-        ctx.beginPath();
-        ctx.moveTo(tx2 + q.hook.dir * 9, hy + 2);
-        ctx.lineTo(tx2 - q.hook.dir * 2, hy - 3);
-        ctx.lineTo(tx2 - q.hook.dir * 2, hy + 7);
-        ctx.fill();
-        ctx.fillStyle = "#c8ccd4";
-        ctx.beginPath();
-        ctx.moveTo(tx2 + q.hook.dir * 7, hy + 2);
-        ctx.lineTo(tx2 - q.hook.dir * 1, hy - 1);
-        ctx.lineTo(tx2 - q.hook.dir * 1, hy + 5);
-        ctx.fill();
+        ctx2.strokeStyle = "#2a1e14";
+        ctx2.lineWidth = 3;
+        ctx2.beginPath();
+        ctx2.moveTo(hx0, hy);
+        ctx2.lineTo(tx2, hy + 2);
+        ctx2.stroke();
+        ctx2.strokeStyle = "#9a7a4a";
+        ctx2.lineWidth = 1;
+        ctx2.beginPath();
+        ctx2.moveTo(hx0, hy);
+        ctx2.lineTo(tx2, hy + 2);
+        ctx2.stroke();
+        ctx2.fillStyle = "#14101c";
+        ctx2.beginPath();
+        ctx2.moveTo(tx2 + q.hook.dir * 9, hy + 2);
+        ctx2.lineTo(tx2 - q.hook.dir * 2, hy - 3);
+        ctx2.lineTo(tx2 - q.hook.dir * 2, hy + 7);
+        ctx2.fill();
+        ctx2.fillStyle = "#c8ccd4";
+        ctx2.beginPath();
+        ctx2.moveTo(tx2 + q.hook.dir * 7, hy + 2);
+        ctx2.lineTo(tx2 - q.hook.dir * 1, hy - 1);
+        ctx2.lineTo(tx2 - q.hook.dir * 1, hy + 5);
+        ctx2.fill();
       }
       for (const e of sim.enemies) if (e.spark > 0 && e.state !== "dead") {
         const k = Math.min(1, e.spark / 0.06), x = Math.round(e.x + (e.face || 1) * 12), y = Math.round(e.y - 58 - (e.z || 0)), L = Math.round(10 + 14 * k), W2 = Math.max(1, Math.round(3 * k));
-        ctx.fillStyle = "rgba(255,240,190," + (0.5 * k).toFixed(2) + ")";
-        ctx.beginPath();
-        ctx.arc(x, y, 8 + 8 * k, 0, 7);
-        ctx.fill();
-        ctx.fillStyle = "#5a2a08";
-        ctx.fillRect(x - L - 1, y - W2 / 2 - 1, L * 2 + 2, W2 + 2);
-        ctx.fillRect(x - W2 / 2 - 1, y - L - 1, W2 + 2, L * 2 + 2);
-        ctx.fillStyle = "#ffe9a8";
-        ctx.fillRect(x - L, y - W2 / 2, L * 2, W2);
-        ctx.fillRect(x - W2 / 2, y - L, W2, L * 2);
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(x - 3, y - 3, 6, 6);
+        ctx2.fillStyle = "rgba(255,240,190," + (0.5 * k).toFixed(2) + ")";
+        ctx2.beginPath();
+        ctx2.arc(x, y, 8 + 8 * k, 0, 7);
+        ctx2.fill();
+        ctx2.fillStyle = "#5a2a08";
+        ctx2.fillRect(x - L - 1, y - W2 / 2 - 1, L * 2 + 2, W2 + 2);
+        ctx2.fillRect(x - W2 / 2 - 1, y - L - 1, W2 + 2, L * 2 + 2);
+        ctx2.fillStyle = "#ffe9a8";
+        ctx2.fillRect(x - L, y - W2 / 2, L * 2, W2);
+        ctx2.fillRect(x - W2 / 2, y - L, W2, L * 2);
+        ctx2.fillStyle = "#fff";
+        ctx2.fillRect(x - 3, y - 3, 6, 6);
       }
       for (const q of sim.players) if (q.skill && q.skill.id === "whirlwind") {
-        ctx.strokeStyle = "rgba(232,236,244,.5)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(q.x, q.y - 50, 34, 9, 0, 0, Math.PI * 2 * Math.min(1, q.skill.t / 0.3));
-        ctx.stroke();
+        ctx2.strokeStyle = "rgba(232,236,244,.5)";
+        ctx2.lineWidth = 2;
+        ctx2.beginPath();
+        ctx2.ellipse(q.x, q.y - 50, 34, 9, 0, 0, Math.PI * 2 * Math.min(1, q.skill.t / 0.3));
+        ctx2.stroke();
       }
       {
         const me = p;
         if (me && me.hurt > 0.4 && me.state !== "dead") {
           const a = Math.min(1, (me.hurt - 0.4) / 0.2) * 0.35, Wd2 = CFG.W, Hd2 = CFG.H;
-          ctx.save();
-          ctx.setTransform(1, 0, 0, 1, 0, 0);
-          const sx2 = ctx.canvas.width / Wd2;
-          const g = ctx.createRadialGradient(ctx.canvas.width / 2, ctx.canvas.height / 2, ctx.canvas.height * 0.35, ctx.canvas.width / 2, ctx.canvas.height / 2, ctx.canvas.width * 0.62);
+          ctx2.save();
+          ctx2.setTransform(1, 0, 0, 1, 0, 0);
+          const sx2 = ctx2.canvas.width / Wd2;
+          const g = ctx2.createRadialGradient(ctx2.canvas.width / 2, ctx2.canvas.height / 2, ctx2.canvas.height * 0.35, ctx2.canvas.width / 2, ctx2.canvas.height / 2, ctx2.canvas.width * 0.62);
           g.addColorStop(0, "rgba(160,0,0,0)");
           g.addColorStop(1, "rgba(170,10,10," + a.toFixed(2) + ")");
-          ctx.fillStyle = g;
-          ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-          ctx.restore();
+          ctx2.fillStyle = g;
+          ctx2.fillRect(0, 0, ctx2.canvas.width, ctx2.canvas.height);
+          ctx2.restore();
         }
       }
-      if (runui && runui.active && runui.drawOver) runui.drawOver(ctx);
+      soundWatch();
+      if (runui && runui.active && runui.drawOver) runui.drawOver(ctx2);
       if (p.hp > 0 && !p.carry && (sim.mode === "battle" || sim.mode === "run") && sim.players.some((q) => q !== p && q.hp <= 0 && !q.rescued && !q.carried && Math.abs(q.x - p.x) <= CFG.rescue.reach + 6 && Math.abs(q.y - p.y) <= CFG.laneTol + 6)) label("G: carry them to the edge", p.x, p.y - 140, "#9fd3ff", 9);
       if (p.carry) label("Carry to the edge of the field (G drops)", p.x, p.y - 140, "#9fd3ff", 9);
       for (const q of sim.players) if (q !== p && q.hp <= 0 && !q.rescued && (sim.mode === "battle" || sim.mode === "run")) label((q.name || "Ally") + " DOWN", q.x, q.y - 40, "#ff9a8a", 9);
       for (const q of sim.players) if (q !== p && (q.hp > 0 || sim.mode === "arena")) {
         label(q.name || "Ally", q.x, q.y - 126, "#9fd3ff", 10);
-        ctx.fillStyle = "#14101c";
-        ctx.fillRect(q.x - 15, q.y - 122, 30, 5);
-        ctx.fillStyle = "#6fd07a";
-        ctx.fillRect(q.x - 14, q.y - 121, Math.round(28 * Math.max(0, q.hp) / q.maxHp), 3);
+        ctx2.fillStyle = "#14101c";
+        ctx2.fillRect(q.x - 15, q.y - 122, 30, 5);
+        ctx2.fillStyle = "#6fd07a";
+        ctx2.fillRect(q.x - 14, q.y - 121, Math.round(28 * Math.max(0, q.hp) / q.maxHp), 3);
       }
       const meDown = p.hp <= 0 && (sim.mode === "battle" || sim.mode === "run");
       if (meDown && !p.rescued) label(p.carried ? "YOU: being carried out" : "YOU ARE DOWN: a partner can carry you out", p.x, p.y - 40, "#ff9a8a", 9);
       if (!meDown) {
         label("YOU", p.x, p.y - 126, "#f4ecd8", 10);
-        ctx.fillStyle = "#14101c";
-        ctx.fillRect(p.x - 15, p.y - 122, 30, 5);
-        ctx.fillStyle = "#6fd07a";
-        ctx.fillRect(p.x - 14, p.y - 121, Math.round(28 * p.hp / p.maxHp), 3);
-        ctx.fillStyle = "#14101c";
-        ctx.fillRect(p.x - 15, p.y - 117, 30, 4);
-        ctx.fillStyle = p.stunT > 0 ? "#ff7a6a" : "#e8c24a";
-        ctx.fillRect(p.x - 14, p.y - 116, Math.round(28 * p.stamina / p.staminaMax), 2);
+        ctx2.fillStyle = "#14101c";
+        ctx2.fillRect(p.x - 15, p.y - 122, 30, 5);
+        ctx2.fillStyle = "#6fd07a";
+        ctx2.fillRect(p.x - 14, p.y - 121, Math.round(28 * p.hp / p.maxHp), 3);
+        ctx2.fillStyle = "#14101c";
+        ctx2.fillRect(p.x - 15, p.y - 117, 30, 4);
+        ctx2.fillStyle = p.stunT > 0 ? "#ff7a6a" : "#e8c24a";
+        ctx2.fillRect(p.x - 14, p.y - 116, Math.round(28 * p.stamina / p.staminaMax), 2);
       }
       if (p.blocking && p.blockT <= CFG.stamina.parryWin) {
-        ctx.strokeStyle = "#ffe27a";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.ellipse(Math.round(p.x), Math.round(p.y), 24, 7, 0, 0, 7);
-        ctx.stroke();
+        ctx2.strokeStyle = "#ffe27a";
+        ctx2.lineWidth = 2;
+        ctx2.beginPath();
+        ctx2.ellipse(Math.round(p.x), Math.round(p.y), 24, 7, 0, 0, 7);
+        ctx2.stroke();
       }
       if (p.stunT > 0) label("GUARD BROKEN", p.x, p.y - 132, "#ff9a6a", 9);
       if (dbg && p.swing && p.swing.move && sim.moves[p.swing.move]) {
         const m = sim.moves[p.swing.move], s = p.swing, tau = moveTau(m, s, s.t), g = segAt(m, tau), P3 = CFG.pxPerM, live2 = tau >= m.hit.f0 && tau <= m.hit.f1;
-        ctx.strokeStyle = live2 ? "#ff5a4a" : "rgba(255,255,255,.5)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(p.x + p.face * g[0] * P3, p.y - g[1] * P3);
-        ctx.lineTo(p.x + p.face * g[2] * P3, p.y - g[3] * P3);
-        ctx.stroke();
-        ctx.strokeStyle = "rgba(127,176,217,.6)";
-        ctx.lineWidth = 1;
+        ctx2.strokeStyle = live2 ? "#ff5a4a" : "rgba(255,255,255,.5)";
+        ctx2.lineWidth = 2;
+        ctx2.beginPath();
+        ctx2.moveTo(p.x + p.face * g[0] * P3, p.y - g[1] * P3);
+        ctx2.lineTo(p.x + p.face * g[2] * P3, p.y - g[3] * P3);
+        ctx2.stroke();
+        ctx2.strokeStyle = "rgba(127,176,217,.6)";
+        ctx2.lineWidth = 1;
         for (const e of sim.enemies) if (e.state === "alive" && e.atk && sim.moves[CFG.enemy.move]) {
           const em2 = sim.moves[CFG.enemy.move], es2 = { t: e.atk.t, dur: CFG.enemy.atkDur, hitAt: CFG.enemy.atkHitAt, extra: 0 }, et = moveTau(em2, es2, es2.t), eg2 = segAt(em2, et);
-          ctx.strokeStyle = et >= em2.hit.f0 && et <= em2.hit.f1 ? "#ff5a4a" : "rgba(255,255,255,.4)";
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(e.x + e.face * eg2[0] * P3, e.y - eg2[1] * P3);
-          ctx.lineTo(e.x + e.face * eg2[2] * P3, e.y - eg2[3] * P3);
-          ctx.stroke();
+          ctx2.strokeStyle = et >= em2.hit.f0 && et <= em2.hit.f1 ? "#ff5a4a" : "rgba(255,255,255,.4)";
+          ctx2.lineWidth = 2;
+          ctx2.beginPath();
+          ctx2.moveTo(e.x + e.face * eg2[0] * P3, e.y - eg2[1] * P3);
+          ctx2.lineTo(e.x + e.face * eg2[2] * P3, e.y - eg2[3] * P3);
+          ctx2.stroke();
         }
-        ctx.strokeStyle = "rgba(127,176,217,.6)";
-        ctx.lineWidth = 1;
-        for (const e of sim.enemies) if (e.state === "alive") ctx.strokeRect(Math.round(e.x - CFG.body.radius * P3) + 0.5, Math.round(e.y - CFG.body.height * P3) + 0.5, Math.round(CFG.body.radius * 2 * P3), Math.round(CFG.body.height * P3));
+        ctx2.strokeStyle = "rgba(127,176,217,.6)";
+        ctx2.lineWidth = 1;
+        for (const e of sim.enemies) if (e.state === "alive") ctx2.strokeRect(Math.round(e.x - CFG.body.radius * P3) + 0.5, Math.round(e.y - CFG.body.height * P3) + 0.5, Math.round(CFG.body.radius * 2 * P3), Math.round(CFG.body.height * P3));
       }
       if (dbg && p.swing) {
         const s = p.swing;
-        ctx.fillStyle = "#14101c";
-        ctx.fillRect(p.x - 20, p.y - 138, 40, 4);
-        ctx.fillStyle = "#f0c35a";
-        ctx.fillRect(p.x - 19, p.y - 137, Math.round(38 * Math.min(1, s.t / s.dur)), 2);
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(p.x - 19 + Math.round(38 * s.hitAt / s.dur), p.y - 139, 1, 6);
+        ctx2.fillStyle = "#14101c";
+        ctx2.fillRect(p.x - 20, p.y - 138, 40, 4);
+        ctx2.fillStyle = "#f0c35a";
+        ctx2.fillRect(p.x - 19, p.y - 137, Math.round(38 * Math.min(1, s.t / s.dur)), 2);
+        ctx2.fillStyle = "#ffffff";
+        ctx2.fillRect(p.x - 19 + Math.round(38 * s.hitAt / s.dur), p.y - 139, 1, 6);
       }
-      ctx.restore();
+      ctx2.restore();
       {
         const k = hudCv.width / CFG.W;
         hx2.setTransform(k, 0, 0, k, 0, 0);
@@ -31690,8 +31851,8 @@ void main(){
         runui.drawFront(hx2);
       }
       if (pb) {
-        ctx.fillStyle = "rgba(0,0,0,.55)";
-        ctx.fillRect(8, 8, 74, 14);
+        ctx2.fillStyle = "rgba(0,0,0,.55)";
+        ctx2.fillRect(8, 8, 74, 14);
         label(pb.label + (pb.speed < 1 ? " " + pb.speed + "x" : ""), 45, 19, "#ffd27a", 9);
       }
     }, flood = function(x, y, col) {
@@ -31870,7 +32031,7 @@ void main(){
       const c = pb.cmds;
       while (pb.i < c.length && c[pb.i].s <= pb.sim.stepN) applyCmd(pb.sim, c[pb.i++].c);
       pb.sim.step(STEP);
-    }, play = function(state, cfg, moves, cmds, from, end, speed, zoom, label2) {
+    }, play2 = function(state, cfg, moves, cmds, from, end, speed, zoom, label2) {
       const s = Sim.fromState(state, clone2(cfg), Object.assign({}, moves));
       pb = { sim: s, cmds, i: from, end, speed, zoom, acc: 0, label: label2 };
       while (pb.i < cmds.length && cmds[pb.i].s < state.stepN) pb.i++;
@@ -31889,7 +32050,7 @@ void main(){
       const from = Math.max(0, ev.step - 90), sn2 = [...snaps].reverse().find((x) => x.step <= from);
       const base = sn2 || { state: rec.state, cfg: rec.cfg, moves: rec.moves, at: 0 };
       if (base.state.stepN > ev.step) return;
-      play(base.state, base.cfg, Object.assign({}, rec.moves, base.moves, live.moves), rec.cmds, base.at, ev.step + 90, 0.5, { x: ev.x, y: ev.y - 40 }, "KILL CAM");
+      play2(base.state, base.cfg, Object.assign({}, rec.moves, base.moves, live.moves), rec.cmds, base.at, ev.step + 90, 0.5, { x: ev.x, y: ev.y - 40 }, "KILL CAM");
       fastForward(from);
     }, refreshKills = function() {
       const ks2 = live.events.filter((e) => e.kind === "dramatic" || e.kind === "kill").slice(-6).reverse(), sel = $("rkills"), key = ks2.map((k) => k.step).join();
@@ -31898,8 +32059,8 @@ void main(){
       sel.innerHTML = ks2.length ? ks2.map((k, i15) => '<option value="' + i15 + '">' + (k.kind === "dramatic" ? "Dramatic kill" : "Kill") + " at " + (k.step / 60).toFixed(1) + " s</option>").join("") : "<option>No kills yet</option>";
       sel._ks = ks2;
     }, frame = function(now) {
-      const real = Math.min(0.05, (now - last) / 1e3);
-      last = now;
+      const real = Math.min(0.05, (now - last2) / 1e3);
+      last2 = now;
       fpsN++;
       if (now - fpsT >= 1e3) {
         fpsTxt = Math.round(fpsN * 1e3 / (now - fpsT)) + " fps \xB7 " + (1 + sim.enemies.length) + " fighters drawn";
@@ -32122,7 +32283,7 @@ void main(){
     };
     const $ = (id) => document.getElementById(id);
     const cv = $("stage");
-    let ctx = cv.getContext("2d");
+    let ctx2 = cv.getContext("2d");
     const live = new Sim(CFG);
     const cloud = makeCloud();
     let runui = null;
@@ -32184,6 +32345,7 @@ void main(){
     };
     const FC = /* @__PURE__ */ new Map(), FC_DT = 1 / 12;
     const sigOf = (f) => [f.role, f.tier, f.pHead || "", f.pBody || "", f.pLiv || "", f.pMetal || "", f.broken ? 1 : 0, f.two ? 1 : 0, f.wkind || "", f.shield ? 1 : 0, f.moving ? 1 : 0].join("|");
+    const seenT = /* @__PURE__ */ new WeakSet(), lastSw = /* @__PURE__ */ new WeakMap(), lastHurt = /* @__PURE__ */ new WeakMap(), deadIds = /* @__PURE__ */ new Set(), seenLv = /* @__PURE__ */ new WeakSet();
     const PW_STAT = { fresh: 0, drawn: 0 };
     window.PW_STAT = PW_STAT;
     setInterval(() => {
@@ -32226,6 +32388,7 @@ void main(){
       } else if (v2) keys.fin = a;
       else if (keys.fin === a) keys.fin = "";
     };
+    for (const ev of ["pointerdown", "keydown", "touchstart"]) window.addEventListener(ev, () => unlock(), { capture: true, passive: true });
     window.addEventListener("keydown", (e) => {
       if (rebinding) {
         e.preventDefault();
@@ -32243,6 +32406,11 @@ void main(){
       if (typing(e)) return;
       if (runui && runui.active && runui.key(e.code, actOf(e.code))) {
         e.preventDefault();
+        return;
+      }
+      if (e.code === "KeyM" && !Object.values(binds).includes("KeyM")) {
+        const m = toggleMute();
+        if (sim.text) sim.texts.push({ x: CFG.W / 2, y: 60, text: m ? "SOUND OFF (M)" : "SOUND ON (M)", col: "#cfd6ff", size: 10, life: 1.2, max: 1.2 });
         return;
       }
       if (e.code === "KeyP") {
@@ -32445,7 +32613,7 @@ void main(){
       if (k) killCam(k);
     });
     $("rwatch").addEventListener("click", () => {
-      if (rec) play(rec.state, rec.cfg, rec.moves, rec.cmds, 0, live.stepN, 1, null, "REPLAY");
+      if (rec) play2(rec.state, rec.cfg, rec.moves, rec.cmds, 0, live.stepN, 1, null, "REPLAY");
     });
     $("rstop").addEventListener("click", stopReplay);
     $("rsave").addEventListener("click", () => {
@@ -32466,13 +32634,13 @@ void main(){
         const r = JSON.parse(await f.text());
         if (r.game !== "project-war") throw new Error("not a Project War replay");
         $("rmsg").textContent = r.v !== SIM_VERSION ? "Made under rules v" + r.v + " (this is v" + SIM_VERSION + "): it may play out differently." : "Playing the loaded replay.";
-        play(r.state, r.cfg, r.moves, r.cmds, 0, r.end, 1, null, "REPLAY");
+        play2(r.state, r.cfg, r.moves, r.cmds, 0, r.end, 1, null, "REPLAY");
       } catch (e) {
         $("rmsg").textContent = "Could not load: " + e.message;
       }
       ev.target.value = "";
     });
-    let last = performance.now(), acc = 0, fpsN = 0, fpsT = performance.now(), fpsTxt = "";
+    let last2 = performance.now(), acc = 0, fpsN = 0, fpsT = performance.now(), fpsTxt = "";
     $("customload").onclick = () => loadLibrary($("customjson").value.trim());
     $("customfile").onchange = (e) => {
       const f = e.target.files[0];

@@ -8,6 +8,7 @@ import BUILTIN_ANIMS from './anims.json';
 import { initRunUI } from './runui.js';
 import { initDiscord } from './discord.js';
 import { makeFieldsBg, makeBattleBg } from './backdrops.js';
+import * as SFX from './sfx.js';
 import { makeCloud } from './cloud.js';
 import { PartyHost, GuestRun, applySnap } from './party.js';
 import { buildOf, resolveStyles } from './run.js';
@@ -75,6 +76,20 @@ const BASE_STYLES = [{ id: 'cut', name: 'Cut', hands: 0 }, { id: 'chop', name: '
      costs a read back from the graphics card, which was most of the frame time in busy fights. Swings, hits, grabs and deaths stay full rate. */
   const FC = new Map(), FC_DT = 1 / 12;
   const sigOf = f => [f.role, f.tier, f.pHead || '', f.pBody || '', f.pLiv || '', f.pMetal || '', f.broken ? 1 : 0, f.two ? 1 : 0, f.wkind || '', f.shield ? 1 : 0, f.moving ? 1 : 0].join('|');
+  /* sound: watch what happened since last frame and play it (game/sfx.js). Works the same for a party guest, who only sees snapshots. */
+  const seenT = new WeakSet(), lastSw = new WeakMap(), lastHurt = new WeakMap(), deadIds = new Set(), seenLv = new WeakSet();
+  function soundWatch() {
+    for (const t of sim.texts) { if (seenT.has(t)) continue; seenT.add(t); const s = String(t.text || '');
+      if (s.startsWith('PARRY')) SFX.play('parry'); else if (s === 'CLASH') SFX.play('clang'); else if (s.startsWith('BLOCK') || s.startsWith('SHIELD')) SFX.play('block');
+      else if (s.includes('BREAK')) SFX.play('break'); else if (s.startsWith('CRIT')) SFX.play('crit'); else if (/^-\d/.test(s) && t.col !== '#ff7a6a') SFX.play('hit', (t.size || 10) / 10); }
+    for (const q of sim.players) {
+      const sw = q.swing || q.bash || q.skill; if (sw && lastSw.get(q) !== sw) SFX.play(sw.kind === 'heavy' || q.bash || q.skill ? 'heavyswing' : 'swing'); lastSw.set(q, sw || null);
+      const h = q.hurt || 0, ph = lastHurt.get(q) || 0; if (h > ph + 0.3) SFX.play('hurt'); lastHurt.set(q, h);
+    }
+    for (const e of sim.enemies) if ((e.state === 'dead' || e.state === 'dying') && !deadIds.has(e.id)) { deadIds.add(e.id); SFX.play('kill'); }
+    if (deadIds.size > 400) deadIds.clear();
+    for (const L of sim.lvlFx || []) if (!seenLv.has(L)) { seenLv.add(L); if (L.t < 0.25) SFX.play('level'); }
+  }
   const PW_STAT = { fresh: 0, drawn: 0 }; window.PW_STAT = PW_STAT;
   function drawFigure(f) {
     PW_STAT.drawn++;
@@ -159,10 +174,12 @@ const BASE_STYLES = [{ id: 'cut', name: 'Cut', hands: 0 }, { id: 'chop', name: '
     else if (v) keys.fin = a;                                          // throw / slam / strike: the last one pressed
     else if (keys.fin === a) keys.fin = '';
   };
+  for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, () => SFX.unlock(), { capture: true, passive: true });   // browsers only allow sound after a click or key
   window.addEventListener('keydown', e => {
     if (rebinding) { e.preventDefault(); if (e.code !== 'Escape') { binds[rebinding] = norm(e.code); try { localStorage.setItem('pw.binds', JSON.stringify(binds)); } catch (x) { } } rebinding = null; drawBinds(); return; }
     if (typing(e)) return;
     if (runui && runui.active && runui.key(e.code, actOf(e.code))) { e.preventDefault(); return; }   // camp stations and menus take the key first
+    if (e.code === 'KeyM' && !Object.values(binds).includes('KeyM')) { const m = SFX.toggleMute(); if (sim.text) sim.texts.push({ x: CFG.W / 2, y: 60, text: m ? 'SOUND OFF (M)' : 'SOUND ON (M)', col: '#cfd6ff', size: 10, life: 1.2, max: 1.2 }); return; }
     if (e.code === 'KeyP') { togglePause(); return; }
     const a = actOf(e.code); if (!a) return;
     if (e.target && e.target.type === 'range' && e.code.startsWith('Arrow')) return;
@@ -469,6 +486,7 @@ const BASE_STYLES = [{ id: 'cut', name: 'Cut', hands: 0 }, { id: 'chop', name: '
       const a = Math.min(1, (me.hurt - 0.4) / 0.2) * 0.35, Wd = CFG.W, Hd = CFG.H; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const sx = ctx.canvas.width / Wd;
       const g = ctx.createRadialGradient(ctx.canvas.width / 2, ctx.canvas.height / 2, ctx.canvas.height * 0.35, ctx.canvas.width / 2, ctx.canvas.height / 2, ctx.canvas.width * 0.62);
       g.addColorStop(0, 'rgba(160,0,0,0)'); g.addColorStop(1, 'rgba(170,10,10,' + a.toFixed(2) + ')'); ctx.fillStyle = g; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore(); } }
+    soundWatch();
     if (runui && runui.active && runui.drawOver) runui.drawOver(ctx);              // the camp's darkness, over the fighters
     if (p.hp > 0 && !p.carry && (sim.mode === 'battle' || sim.mode === 'run') && sim.players.some(q => q !== p && q.hp <= 0 && !q.rescued && !q.carried && Math.abs(q.x - p.x) <= CFG.rescue.reach + 6 && Math.abs(q.y - p.y) <= CFG.laneTol + 6)) label('G: carry them to the edge', p.x, p.y - 140, '#9fd3ff', 9);
     if (p.carry) label('Carry to the edge of the field (G drops)', p.x, p.y - 140, '#9fd3ff', 9);
