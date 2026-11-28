@@ -333,7 +333,7 @@ export class Sim {
     }
     this.crowdPlan(); this.formStep(dt);
     this.useP(this.players[0]); this.credit = null;
-    for (const e of this.enemies) { if (e.freeze > 0) { e.freeze -= dt; e.moving = false; if (e.clashT > 0) e.clashT -= dt; continue; } this.updateEnemy(e, dt); }
+    for (const e of this.enemies) { if (e.spark > 0) e.spark -= dt; if (e.freeze > 0) { e.freeze -= dt; e.moving = false; if (e.clashT > 0) e.clashT -= dt; continue; } this.updateEnemy(e, dt); }
     this.separate(dt); this.separatePlayers(dt);
     for (const a of this.allies) this.updateAlly(a, dt);
     this.updateProj(dt);
@@ -405,7 +405,7 @@ export class Sim {
     if (goG && this.tryGrab(!!pr.g)) return;
 
     if (p.swing) {
-      const s = p.swing, t0 = s.t; s.t += dt;
+      const s = p.swing, t0 = s.t; if (p.hs > 0) p.hs -= dt; else s.t += dt;
       const m = s.move && this.moves[s.move];
       if (m && m.seg) { if (!s.hit) this.bladeCheck(s, m, t0, w); }
       else if (!s.hit && s.t >= s.hitAt) { s.hit = true; this.playerStrike(s, w); }
@@ -464,18 +464,22 @@ export class Sim {
     if (p.cooldown > 0) p.cooldown -= dt;
     if (I.g && !p.air && this.tryGrab(!!pr.g)) return;
     if (p.swing) {
-      const s = p.swing, t0 = s.t; s.t += dt;
+      const s = p.swing, t0 = s.t; if (p.hs > 0) p.hs -= dt; else s.t += dt;
       const m = s.move && this.moves[s.move];
       if (m && m.seg) { if (!s.hit) this.bladeCheck(s, m, t0, w); }
       else if (!s.hit && s.t >= s.hitAt) { s.hit = true; this.playerStrike(s, w); }
       if (s.t >= s.dur) { p.chain++; p.cooldown = Math.max(p.cooldown, s.after || 0); p.swing = null; }
     }
     if (!p.swing && p.counter) { const tg = p.counter.eId; p.counter = null; this.startSwing('counter', w, tg); return; }
+    // input buffer: a press made during a swing, the hit-stop or the recovery is kept for a moment and fires as soon as the fighter is free (beat-em-up style, so mashed chains never drop)
+    if (pr.heavy) p.bufH = 0.24; else if (p.bufH > 0) p.bufH -= dt;
+    if (pr.act) p.bufA = 0.2; else if (p.bufA > 0) p.bufA -= dt;
     if (!p.swing && !p.blocking && !p.bash && p.cooldown <= 0 && !I.g) {
-      if (p.air) { if (pr.act || pr.heavy) this.startSwing('jump', w); }
-      else if (pr.heavy) this.startSwing('heavy', w);
-      else if (pr.act && p.dashT <= D.atkWin) this.startSwing('dash', w);
-      else if (I.act) this.startSwing('light', w);
+      const bh = pr.heavy || p.bufH > 0, ba = pr.act || p.bufA > 0;
+      if (p.air) { if (ba || bh) { p.bufA = p.bufH = 0; this.startSwing('jump', w); } }
+      else if (bh) { p.bufH = 0; this.startSwing('heavy', w); }
+      else if (pr.act && p.dashT <= D.atkWin) { p.bufA = 0; this.startSwing('dash', w); }
+      else if (I.act || ba) { p.bufA = 0; this.startSwing('light', w); }
     }
   }
 
@@ -704,6 +708,10 @@ export class Sim {
       threshold: thr, woundedSet: false, dead, dramatic: false, notes: [], tier: c.tiers[e.tier].label,
     };
 
+    { // impact freeze (hit-stop): the struck enemy and the swing that hit it hold for a few frames; the world clock never stops, so lockstep and party sync are untouched
+      const heavy = fin || (swing && (swing.kind === 'heavy' || swing.heavy || swing.kind === 'charge')), hs = (fin ? 0.11 : heavy ? 0.085 : 0.055) + (e.hp - dmg <= 0 ? 0.035 : 0) + (crit ? 0.02 : 0);
+      if (swing || fin) { e.freeze = Math.max(e.freeze || 0, hs); e.spark = hs; this.shake = Math.max(this.shake, heavy || crit ? 0.12 : 0.05); if (p && swing && p.swing === swing) p.hs = Math.max(p.hs || 0, hs); }
+    }
     e.flash = 0.12; e.hurt = 0.6;                                  // flash is the white blink; hurt times the custom damaged animation (visual only)
     this.burst(e.x, e.y - 48, crit ? 14 : 8, crit ? '#ffe08a' : '#f4ecd8', crit ? 150 : 100);
     this.text(e.x, e.y - 96, (crit ? 'CRIT ' : '') + '-' + dmg, crit ? '#ffd27a' : '#ffffff', crit ? 12 : 10);
@@ -1044,6 +1052,7 @@ export class Sim {
     if ((p.blocking || p.dash || p.air) && this.defend(e, heavy)) return;
     if (p.grace > 0 && heavyIn == null && !p.pend) { p.pend = { eId: e.id, x: e.x, heavy, at: this.t + Math.min(0.15, p.grace) }; return; }   // a guest sees the swing late: give their block that long to arrive
     p.flash = 0.2; p.hurt = 0.6; p.blocking = false; p.blockLock = !!this.input.block;
+    e.freeze = Math.max(e.freeze || 0, heavy ? 0.09 : 0.06); this.shake = Math.max(this.shake, heavy ? 0.16 : 0.09);   // taking a blow lands with weight too: the attacker holds and the screen jolts
     if (!p.inv) {
       const r = this.takeHit(p, Math.floor(c.enemy.atkDmg * (e.dmgK || 1) * (heavy ? c.enemyHeavy.dmgMult : 1) + 1e-9));
       this.text(p.x, p.y - 96, '-' + r.dmg, '#ff7a6a', 10); this.feed.push({ t: 'hurt', dmg: r.dmg, pid: p.pid });

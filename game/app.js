@@ -339,7 +339,7 @@ const BASE_STYLES = [{ id: 'cut', name: 'Cut', hands: 0 }, { id: 'chop', name: '
     ctx.imageSmoothingEnabled = false; hudBegin(); hudOn = !(pb && pb.zoom);
     ctx.save();
     if (pb && pb.zoom) { const W = cv.width, H = cv.height, z = 2, zx = Math.max(W / z / 2, Math.min(W - W / z / 2, pb.zoom.x)), zy = Math.max(H / z / 2, Math.min(H - H / z / 2, pb.zoom.y)); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-zx, -zy); }
-    if (sim.shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * 5), Math.round((Math.random() - 0.5) * 3));
+    if (sim.shake > 0) { const m = Math.min(1, sim.shake / 0.12), a = sim.t * 90; ctx.translate(Math.round(Math.sin(a) * 4 * m), Math.round(Math.cos(a * 1.3) * 2.5 * m)); }   // shake eases out with what is left of it
     const V = sim.view;
     if (V) { ctx.translate(0, V.oy); ctx.scale(V.z, V.z); const k = hudCv.width / CFG.W; hx.setTransform(k * V.z, 0, 0, k * V.z, 0, k * V.oy); }   // a zoomed-out map: the world shrinks, the HUD doesn't
     if (V && !(runui && runui.inCamp())) { const key = V.z + '|' + V.oy; if (!fieldBg || fieldBg.key !== key) { fieldBg = makeBattleBg(Math.ceil(CFG.W / V.z), Math.ceil(CFG.H / V.z) + 2, -V.oy / V.z); fieldBg.key = key; } ctx.drawImage(fieldBg, 0, Math.floor(-V.oy / V.z)); }
@@ -458,7 +458,17 @@ const BASE_STYLES = [{ id: 'cut', name: 'Cut', hands: 0 }, { id: 'chop', name: '
       ctx.fillStyle = '#14101c'; ctx.beginPath(); ctx.moveTo(tx + q.hook.dir * 9, hy + 2); ctx.lineTo(tx - q.hook.dir * 2, hy - 3); ctx.lineTo(tx - q.hook.dir * 2, hy + 7); ctx.fill();
       ctx.fillStyle = '#c8ccd4'; ctx.beginPath(); ctx.moveTo(tx + q.hook.dir * 7, hy + 2); ctx.lineTo(tx - q.hook.dir * 1, hy - 1); ctx.lineTo(tx - q.hook.dir * 1, hy + 5); ctx.fill();
     }
+    for (const e of sim.enemies) if (e.spark > 0 && e.state !== 'dead') {   // impact star: a white four-point flash where the blow lands, for the length of the hit-stop
+      const k = Math.min(1, e.spark / 0.06), x = Math.round(e.x + (e.face || 1) * 12), y = Math.round(e.y - 58 - (e.z || 0)), L = Math.round(10 + 14 * k), W = Math.max(1, Math.round(3 * k));
+      ctx.fillStyle = 'rgba(255,240,190,' + (0.5 * k).toFixed(2) + ')'; ctx.beginPath(); ctx.arc(x, y, 8 + 8 * k, 0, 7); ctx.fill();
+      ctx.fillStyle = '#5a2a08'; ctx.fillRect(x - L - 1, y - W / 2 - 1, L * 2 + 2, W + 2); ctx.fillRect(x - W / 2 - 1, y - L - 1, W + 2, L * 2 + 2);   // dark rim so it reads over a white-flashed body
+      ctx.fillStyle = '#ffe9a8'; ctx.fillRect(x - L, y - W / 2, L * 2, W); ctx.fillRect(x - W / 2, y - L, W, L * 2); ctx.fillStyle = '#fff'; ctx.fillRect(x - 3, y - 3, 6, 6);
+    }
     for (const q of sim.players) if (q.skill && q.skill.id === 'whirlwind') { ctx.strokeStyle = 'rgba(232,236,244,.5)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(q.x, q.y - 50, 34, 9, 0, 0, Math.PI * 2 * Math.min(1, q.skill.t / 0.3)); ctx.stroke(); }
+    { const me = p; if (me && me.hurt > 0.4 && me.state !== 'dead') {   // you were just hit: the screen edges flush red for a beat
+      const a = Math.min(1, (me.hurt - 0.4) / 0.2) * 0.35, Wd = CFG.W, Hd = CFG.H; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); const sx = ctx.canvas.width / Wd;
+      const g = ctx.createRadialGradient(ctx.canvas.width / 2, ctx.canvas.height / 2, ctx.canvas.height * 0.35, ctx.canvas.width / 2, ctx.canvas.height / 2, ctx.canvas.width * 0.62);
+      g.addColorStop(0, 'rgba(160,0,0,0)'); g.addColorStop(1, 'rgba(170,10,10,' + a.toFixed(2) + ')'); ctx.fillStyle = g; ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height); ctx.restore(); } }
     if (runui && runui.active && runui.drawOver) runui.drawOver(ctx);              // the camp's darkness, over the fighters
     if (p.hp > 0 && !p.carry && (sim.mode === 'battle' || sim.mode === 'run') && sim.players.some(q => q !== p && q.hp <= 0 && !q.rescued && !q.carried && Math.abs(q.x - p.x) <= CFG.rescue.reach + 6 && Math.abs(q.y - p.y) <= CFG.laneTol + 6)) label('G: carry them to the edge', p.x, p.y - 140, '#9fd3ff', 9);
     if (p.carry) label('Carry to the edge of the field (G drops)', p.x, p.y - 140, '#9fd3ff', 9);
