@@ -497,4 +497,17 @@ console.log('PASS shrug off after surviving crit');
   console.log('PASS actives: charge, second wind, whirlwind, hook, cooldown');
 }
 
+// guard zone + down hits (Dragon's Crown): a raised shield shelters a friend behind it; hitting a downed enemy hurts more and lets it up sooner
+{
+  const s = fresh('longsword', 5); const a = s.player; a.x = 300; a.shield = 'buckler'; a.blocking = true; a.face = 1; a.stamina = 50;
+  const b = s.addPlayer('p2', 'B'); b.x = 285; b.y = a.y; b.inv = false; const hp0 = b.hp;
+  const e = s.spawn({ tier: 'leather', dur: 99, ai: 'stand' }); e.x = 330; e.y = a.y;
+  s.enemyHits(e, b); assert.strictEqual(b.hp, hp0, 'a friend behind a raised shield takes nothing'); assert(a.protT > 0, 'the guard is fired up');
+  b.x = 345; s.enemyHits(e, b); assert(b.hp < hp0, 'standing in front of the shield gets no cover');
+  const s2 = fresh('longsword', 5); const e2 = s2.spawn({ tier: 'leather', dur: 99, ai: 'stand' }); e2.hp = e2.maxHp = 99; e2.armorPct = 0;
+  s2.applyHit(e2, 4, { kind: 'light' }); const up = 99 - e2.hp; e2.hp = 99; e2.down = true; e2.stun = 2;
+  s2.applyHit(e2, 4, { kind: 'light' }); assert(99 - e2.hp > up, 'a down hit deals more'); assert(e2.stun <= 0.35 + 1e-9, 'and the enemy scrambles up soon');
+  console.log('PASS guard zone and down hits');
+}
+
 console.log('\nALL SIM TESTS PASSED');

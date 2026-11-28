@@ -92,6 +92,8 @@ export const CFG = {
     strike: { dur: 0.35, hitAt: 0.15, mult: 1.5, after: 0.0 } },
   body: { height: 1.7, radius: 0.2 },     // PLACEHOLDER: a fighter's hit capsule, metres (side view)
   spacing: { want: 0.85, min: 0.6, back: 0.75 },                 // enemies stand at 85% of their blade's reach, back off when you're closer than 60%
+  guardZone: { r: 46, cost: 6, boostT: 4, boost: 1.25 },          // a raised shield shelters fighters within 46 px behind or beside it; the guard hits 25% harder for 4 s after
+  otg: { mult: 1.5, wake: 0.35 },                                 // hitting an enemy lying on the ground: +50% damage, and it scrambles up soon after (no endless pinning)
   enemy:  { hp: 9, san: 5, chr: 5, speed: 46, atkDmg: 2, atkDur: 1.0, atkHitAt: 0.45, atkCool: 0.8, reach: 38, engage: 1.12, move: 'cut1|sword' },   // move: the baked path its swing uses, if the client provided one
   rallyPerChr: 0.004,                     // PLACEHOLDER: chance per second, per CHR point, that a fleeing enemy rallies (CHR 5 = 2%/s)
   player: { hp: 30, speed: 90 },
@@ -330,7 +332,7 @@ export class Sim {
       const pressed = edge(I.act, 'act'), gPress = edge(I.g, 'g'), heavyP = edge(I.heavy, 'heavy'), blockP = edge(I.block, 'block'), dashP = edge(I.dash, 'dash'), fireP = edge(I.fire, 'fire'), jumpP = edge(I.jump, 'jump'), s1P = edge(I.s1, 's1'), s2P = edge(I.s2, 's2');
       const fin = I.fin || '', finPress = fin && fin !== E.fin ? fin : ''; E.fin = fin;
       this._press = { act: pressed, g: gPress, fin: finPress, heavy: heavyP, block: blockP, dash: dashP, fire: fireP, jump: jumpP, s1: s1P, s2: s2P };
-      if (pl.acd) for (let k = 0; k < pl.acd.length; k++) if (pl.acd[k] > 0) pl.acd[k] = Math.max(0, pl.acd[k] - dt);
+      if (pl.acd) for (let k = 0; k < pl.acd.length; k++) if (pl.acd[k] > 0) pl.acd[k] = Math.max(0, pl.acd[k] - dt); if (pl.protT > 0) pl.protT -= dt;
       if (pl.hp <= 0 && (this.mode === 'battle' || this.mode === 'run')) { pl.moving = false; pl.swing = null; pl.blocking = false; pl.dash = null; pl.skill = null; pl.hook = null; if (pl.grab) this.endGrab(0); continue; }   // a downed fighter takes no part
       if (this.carryStep(pl, dt)) continue;
       this.checkClash();
@@ -693,6 +695,9 @@ export class Sim {
   /* ---------- the rules under test ---------- */
   applyHit(e, raw, swing, fin) {
     const c = this.cfg, p = this.player;   // fin: a grab finisher; armor percent ignored, durability still wears, no crit or wound rules
+    if (p && p.protT > 0 && (swing || fin)) raw = raw * c.guardZone.boost;          // fresh from guarding a friend: blows land harder
+    const otg = !!(e.down && e.stun > 0 && !e.jug && !e.fly && (swing || fin) && c.otg);   // down attack: hitting an enemy lying on the ground
+    if (otg) { raw = raw * c.otg.mult; e.stun = Math.min(e.stun, c.otg.wake); this.text(e.x, e.y - 132, 'DOWN HIT', '#ffd27a', 8); }
     if (swing || fin) { this.feed.push({ t: 'hit', move: fin || swing.kind || 'light', pid: this.credit }); if (this.feed.length > 300) this.feed.shift(); }
     const wasW = e.wounded > 0, wasB = e.broken;
     const crit = !fin && (wasW || wasB);
@@ -1060,7 +1065,21 @@ export class Sim {
     for (const a of this.allies) { if (a.state !== 'alive') continue; const d = (a.x - e.x) ** 2 + 4 * (a.y - e.y) ** 2; if (d < bd) { best = a; bd = d; } }
     return best;
   }
-  enemyHits(e, t) { if (this.players.includes(t)) { const keep = this.player; this.useP(t); this.enemyHitsPlayer(e); this.useP(keep); this.credit = null; } else this.enemyHitsAlly(e, t); }
+  /* Guard zone (Dragon's Crown fighter): a player holding a raised shield covers anyone close behind or beside them from blows that come from the front.
+     The covered fighter takes nothing; the guard gets a short damage boost for protecting them. */
+  guardCover(e, t) {
+    const G = this.cfg.guardZone; if (!G) return false;
+    for (const q of this.players) {
+      if (q === t || !q.shield || !q.blocking || q.hp <= 0 || q.carry) continue;
+      const side = Math.sign(e.x - q.x) || 1; if (q.face !== side) continue;                   // the shield faces the attacker
+      if (Math.abs(t.x - q.x) > G.r || Math.abs(t.y - q.y) > this.cfg.laneTol + 6) continue;   // close enough to shelter
+      if (Math.sign(t.x - q.x) === side && Math.abs(t.x - q.x) > 6) continue;                  // not standing in front of the shield
+      q.stamina = Math.max(0, (q.stamina || 0) - G.cost); q.protT = G.boostT;
+      this.text(t.x, t.y - 96, 'GUARDED', '#bfe6ff', 9); this.burst(q.x + side * 14, q.y - 50, 6, '#dfe8ff', 90); return true;
+    }
+    return false;
+  }
+  enemyHits(e, t) { if (this.guardCover(e, t)) return; if (this.players.includes(t)) { const keep = this.player; this.useP(t); this.enemyHitsPlayer(e); this.useP(keep); this.credit = null; } else this.enemyHitsAlly(e, t); }
   // damage to a worn-armor fighter: percent off (at least 1), durability drops by the raw hit, a broken set protects nothing
   takeHit(t, raw) {
     const dmg = Math.max(1, Math.floor(raw * (1 - (t.broken ? 0 : t.armorPct)) + 1e-9)); let broke = false;

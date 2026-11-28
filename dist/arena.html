@@ -16071,6 +16071,10 @@ void main(){
     // PLACEHOLDER: a fighter's hit capsule, metres (side view)
     spacing: { want: 0.85, min: 0.6, back: 0.75 },
     // enemies stand at 85% of their blade's reach, back off when you're closer than 60%
+    guardZone: { r: 46, cost: 6, boostT: 4, boost: 1.25 },
+    // a raised shield shelters fighters within 46 px behind or beside it; the guard hits 25% harder for 4 s after
+    otg: { mult: 1.5, wake: 0.35 },
+    // hitting an enemy lying on the ground: +50% damage, and it scrambles up soon after (no endless pinning)
     enemy: { hp: 9, san: 5, chr: 5, speed: 46, atkDmg: 2, atkDur: 1, atkHitAt: 0.45, atkCool: 0.8, reach: 38, engage: 1.12, move: "cut1|sword" },
     // move: the baked path its swing uses, if the client provided one
     rallyPerChr: 4e-3,
@@ -16581,6 +16585,7 @@ void main(){
         if (pl2.acd) {
           for (let k = 0; k < pl2.acd.length; k++) if (pl2.acd[k] > 0) pl2.acd[k] = Math.max(0, pl2.acd[k] - dt);
         }
+        if (pl2.protT > 0) pl2.protT -= dt;
         if (pl2.hp <= 0 && (this.mode === "battle" || this.mode === "run")) {
           pl2.moving = false;
           pl2.swing = null;
@@ -17269,6 +17274,13 @@ void main(){
     /* ---------- the rules under test ---------- */
     applyHit(e, raw, swing, fin) {
       const c = this.cfg, p = this.player;
+      if (p && p.protT > 0 && (swing || fin)) raw = raw * c.guardZone.boost;
+      const otg = !!(e.down && e.stun > 0 && !e.jug && !e.fly && (swing || fin) && c.otg);
+      if (otg) {
+        raw = raw * c.otg.mult;
+        e.stun = Math.min(e.stun, c.otg.wake);
+        this.text(e.x, e.y - 132, "DOWN HIT", "#ffd27a", 8);
+      }
       if (swing || fin) {
         this.feed.push({ t: "hit", move: fin || swing.kind || "light", pid: this.credit });
         if (this.feed.length > 300) this.feed.shift();
@@ -17973,7 +17985,27 @@ void main(){
       }
       return best;
     }
+    /* Guard zone (Dragon's Crown fighter): a player holding a raised shield covers anyone close behind or beside them from blows that come from the front.
+       The covered fighter takes nothing; the guard gets a short damage boost for protecting them. */
+    guardCover(e, t) {
+      const G2 = this.cfg.guardZone;
+      if (!G2) return false;
+      for (const q of this.players) {
+        if (q === t || !q.shield || !q.blocking || q.hp <= 0 || q.carry) continue;
+        const side = Math.sign(e.x - q.x) || 1;
+        if (q.face !== side) continue;
+        if (Math.abs(t.x - q.x) > G2.r || Math.abs(t.y - q.y) > this.cfg.laneTol + 6) continue;
+        if (Math.sign(t.x - q.x) === side && Math.abs(t.x - q.x) > 6) continue;
+        q.stamina = Math.max(0, (q.stamina || 0) - G2.cost);
+        q.protT = G2.boostT;
+        this.text(t.x, t.y - 96, "GUARDED", "#bfe6ff", 9);
+        this.burst(q.x + side * 14, q.y - 50, 6, "#dfe8ff", 90);
+        return true;
+      }
+      return false;
+    }
     enemyHits(e, t) {
+      if (this.guardCover(e, t)) return;
       if (this.players.includes(t)) {
         const keep = this.player;
         this.useP(t);
