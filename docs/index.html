@@ -16069,6 +16069,8 @@ void main(){
     },
     body: { height: 1.7, radius: 0.2 },
     // PLACEHOLDER: a fighter's hit capsule, metres (side view)
+    spacing: { want: 0.85, min: 0.6, back: 0.75 },
+    // enemies stand at 85% of their blade's reach, back off when you're closer than 60%
     enemy: { hp: 9, san: 5, chr: 5, speed: 46, atkDmg: 2, atkDur: 1, atkHitAt: 0.45, atkCool: 0.8, reach: 38, engage: 1.12, move: "cut1|sword" },
     // move: the baked path its swing uses, if the client provided one
     rallyPerChr: 4e-3,
@@ -16203,6 +16205,17 @@ void main(){
     }
     if (hb.shape === "circle") return ptSeg(X(sg2[0]), sg2[1] * P3, ex2, 0, ex2, Hb) <= hb.r * P3 + R3;
     return segSegDist([X(sg2[0]), sg2[1] * P3, X(sg2[2]), sg2[3] * P3], axis) <= R3 + (hb.w || 0.12) * P3 / 2;
+  }
+  function moveTip(cfg, m) {
+    if (m._tip != null) return m._tip;
+    const P3 = cfg.pxPerM, R3 = cfg.body.radius * P3, hb = m.hit || {};
+    let best = 0;
+    if (hb.shape === "box") best = (hb.reach || 0) * P3;
+    else for (let k = 0; k <= 12; k++) {
+      const sg2 = segAt(m, (hb.f0 || 0) + ((hb.f1 || 0) - (hb.f0 || 0)) * k / 12);
+      best = Math.max(best, sg2[0] * P3, hb.shape === "circle" ? sg2[0] * P3 + (hb.r || 0) * P3 : sg2[2] * P3);
+    }
+    return m._tip = best + R3;
   }
   function sweepHit(cfg, m, s, tPrev, ax2, ay, face, targets) {
     const a = moveTau(m, s, tPrev), b = moveTau(m, s, s.t);
@@ -17518,9 +17531,10 @@ void main(){
         if (e.moving) e.walkT += dt;
         return;
       }
+      const mv = this.moves[c.enemy.move], tip = mv && mv.seg ? moveTip(c, mv) : c.enemy.reach + 8, SP = c.spacing || { want: 0.85, min: 0.6, back: 0.75 };
       if (!e.tok) {
         const K = c.crowd, side = Math.sign(e.x - p.x) || (e.id & 1 ? 1 : -1), row = K.rows[(e.slot || 0) % K.rows.length];
-        const tx2 = p.x + side * c.enemy.reach * K.wait * (1 + Math.floor((e.slot || 0) / K.rows.length) * 0.5), ty = this.clampY(p.y + row);
+        const tx2 = p.x + side * Math.max(c.enemy.reach * K.wait, tip * 1.15) * (1 + Math.floor((e.slot || 0) / K.rows.length) * 0.5), ty = this.clampY(p.y + row);
         const feint = Math.sin(this.t * 2.1 + e.id) > 0.92 ? -side * K.drift : 0;
         const gx = tx2 + feint - e.x, gy = ty - e.y;
         if (Math.abs(gx) > 4) {
@@ -17538,9 +17552,20 @@ void main(){
         e.y = this.clampY(e.y + Math.sign(dy) * spd * 0.7 * dt);
         e.moving = true;
       }
-      if (Math.abs(dx2) > c.enemy.reach * c.enemy.engage) {
-        e.x = this.clampX(e.x + Math.sign(dx2) * spd * dt);
+      const adx = Math.abs(dx2), want = tip * SP.want, near = tip * SP.min;
+      const cornered = e.x <= this.bounds.left + 6 && dx2 > 0 || e.x >= this.bounds.right - 6 && dx2 < 0;
+      if (adx < near && !cornered && !e.boss && e.kind !== "elite") {
+        e.x = this.clampX(e.x - Math.sign(dx2 || 1) * spd * SP.back * dt);
         e.moving = true;
+        e.face = dx2 >= 0 ? 1 : -1;
+        if (e.moving) e.walkT += dt;
+        return;
+      }
+      if (adx > want) {
+        e.x = this.clampX(e.x + Math.sign(dx2) * Math.min(adx - want + 0.5, spd * dt));
+        e.moving = true;
+      }
+      if (adx > tip * 0.98) {
       } else if (Math.abs(dy) <= c.laneTol && e.atkCd <= 0 && p.awe > 0 && e.kind !== "elite" && !e.boss && this.rng() < p.awe * c.awe.hesitate) {
         e.hes = c.awe.back;
         e.atkCd = 0.4;

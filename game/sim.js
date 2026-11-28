@@ -91,6 +91,7 @@ export const CFG = {
     slam:   { dur: 0.60, hitAt: 0.38, mult: 4,   after: 0.35, downed: 1.4 },
     strike: { dur: 0.35, hitAt: 0.15, mult: 1.5, after: 0.0 } },
   body: { height: 1.7, radius: 0.2 },     // PLACEHOLDER: a fighter's hit capsule, metres (side view)
+  spacing: { want: 0.85, min: 0.6, back: 0.75 },                 // enemies stand at 85% of their blade's reach, back off when you're closer than 60%
   enemy:  { hp: 9, san: 5, chr: 5, speed: 46, atkDmg: 2, atkDur: 1.0, atkHitAt: 0.45, atkCool: 0.8, reach: 38, engage: 1.12, move: 'cut1|sword' },   // move: the baked path its swing uses, if the client provided one
   rallyPerChr: 0.004,                     // PLACEHOLDER: chance per second, per CHR point, that a fleeing enemy rallies (CHR 5 = 2%/s)
   player: { hp: 30, speed: 90 },
@@ -177,6 +178,14 @@ export function moveTouches(cfg, m, tau, ax, face, ex) {
 }
 
 // first of the targets ({x, y}) the move touches between swing times tPrev and t; 'past' once the hit window is over
+/* how far in front of the body a move's blade reaches at its furthest point inside the hit window (px, centre to the target's centre) */
+export function moveTip(cfg, m) {
+  if (m._tip != null) return m._tip;
+  const P = cfg.pxPerM, R = cfg.body.radius * P, hb = m.hit || {}; let best = 0;
+  if (hb.shape === 'box') best = (hb.reach || 0) * P;
+  else for (let k = 0; k <= 12; k++) { const sg = segAt(m, (hb.f0 || 0) + ((hb.f1 || 0) - (hb.f0 || 0)) * k / 12); best = Math.max(best, sg[0] * P, hb.shape === 'circle' ? sg[0] * P + (hb.r || 0) * P : sg[2] * P); }
+  return (m._tip = best + R);
+}
 export function sweepHit(cfg, m, s, tPrev, ax, ay, face, targets) {
   const a = moveTau(m, s, tPrev), b = moveTau(m, s, s.t);
   if (a > m.hit.f1) return 'past';
@@ -839,9 +848,10 @@ export class Sim {
     if (e.hes > 0) {                                                 // balking at a fighter with a high style rank: a step back
       e.hes -= dt; e.x = this.clampX(e.x - Math.sign(dx) * spd * 0.6 * dt); e.moving = true; e.face = dx >= 0 ? 1 : -1; if (e.moving) e.walkT += dt; return;
     }
-    if (!e.tok) {                                                    // not this one's turn: hold a place a step back and feint
+    const mv = this.moves[c.enemy.move], tip = mv && mv.seg ? moveTip(c, mv) : c.enemy.reach + 8, SP = c.spacing || { want: 0.85, min: 0.6, back: 0.75 };
+    if (!e.tok) {                                                    // not this one's turn: hold a place a step back (outside its own blade's reach) and feint
       const K = c.crowd, side = Math.sign(e.x - p.x) || (e.id & 1 ? 1 : -1), row = K.rows[(e.slot || 0) % K.rows.length];
-      const tx = p.x + side * c.enemy.reach * K.wait * (1 + Math.floor((e.slot || 0) / K.rows.length) * 0.5), ty = this.clampY(p.y + row);
+      const tx = p.x + side * Math.max(c.enemy.reach * K.wait, tip * 1.15) * (1 + Math.floor((e.slot || 0) / K.rows.length) * 0.5), ty = this.clampY(p.y + row);
       const feint = Math.sin(this.t * 2.1 + e.id) > 0.92 ? -side * K.drift : 0;
       const gx = tx + feint - e.x, gy = ty - e.y;
       if (Math.abs(gx) > 4) { e.x = this.clampX(e.x + Math.sign(gx) * Math.min(Math.abs(gx), spd * 0.8 * dt)); e.moving = true; }
@@ -849,7 +859,13 @@ export class Sim {
       if (e.moving) e.walkT += dt; return;
     }
     if (Math.abs(dy) > c.laneTol * 0.5) { e.y = this.clampY(e.y + Math.sign(dy) * spd * 0.7 * dt); e.moving = true; }
-    if (Math.abs(dx) > c.enemy.reach * c.enemy.engage) { e.x = this.clampX(e.x + Math.sign(dx) * spd * dt); e.moving = true; }
+    /* spacing (footsies): an enemy swings from the tip of its blade, not from inside your guard. It closes to about 85% of its reach,
+       and if you are standing in its face it steps back first, so the swing lands at the end of the weapon (Dragon's Crown / SoR4 style). */
+    const adx = Math.abs(dx), want = tip * SP.want, near = tip * SP.min;
+    const cornered = (e.x <= this.bounds.left + 6 && dx > 0) || (e.x >= this.bounds.right - 6 && dx < 0);
+    if (adx < near && !cornered && !e.boss && e.kind !== 'elite') { e.x = this.clampX(e.x - Math.sign(dx || 1) * spd * SP.back * dt); e.moving = true; e.face = dx >= 0 ? 1 : -1; if (e.moving) e.walkT += dt; return; }
+    if (adx > want) { e.x = this.clampX(e.x + Math.sign(dx) * Math.min(adx - want + 0.5, spd * dt)); e.moving = true; }
+    if (adx > tip * 0.98) { /* still closing */ }
     else if (Math.abs(dy) <= c.laneTol && e.atkCd <= 0 && p.awe > 0 && e.kind !== 'elite' && !e.boss && this.rng() < p.awe * c.awe.hesitate) { e.hes = c.awe.back; e.atkCd = 0.4; this.text(e.x, e.y - 120, '...', '#cfd8e6', 9); }
     else if (Math.abs(dy) <= c.laneTol && e.atkCd <= 0) {
       e.atkN = (e.atkN || 0) + 1; const H = c.enemyHeavy, heavy = !!e.heavyEvery && e.atkN % e.heavyEvery === 0;

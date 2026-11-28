@@ -164,9 +164,15 @@ console.log('PASS shrug off after surviving crit');
   const duel = mv => { const c = JSON.parse(JSON.stringify(CFG)); const s = new Sim(c, 9); s.moves[c.enemy.move] = mv; s.player.inv = false; s.player.weapon = 'longsword';
     s.player.x = 600; const e = s.spawn({ tier: 'leather', dur: 99, ai: 'advance' }); e.x = s.player.x - 40; e.y = s.player.y; s.player.x = 300; e.x = 330;
     s.player.cooldown = 99;                                      // the player never swings back
-    for (let i = 0; i < 60 * 3; i++) s.step(1 / 60); return s.player.maxHp - s.player.hp; };
-  assert(duel(flat) > 0, 'enemy blade lands');
-  assert.strictEqual(duel(short), 0, 'enemy blade too short to reach');
+    let gap = 0; for (let i = 0; i < 60 * 3; i++) { s.step(1 / 60); if (i === 60) gap = Math.abs(e.x - s.player.x); } return [s.player.maxHp - s.player.hp, gap]; };
+  const L = duel(flat), S = duel(short);
+  assert(L[0] > 0, 'enemy blade lands');
+  assert(S[1] < L[1] - 10, 'a short blade makes the enemy step in closer: spacing follows its own reach');
+  // spacing: a long-bladed enemy stands back near the tip of its reach and backs off when crowded
+  { const c = JSON.parse(JSON.stringify(CFG)); const s = new Sim(c, 9); s.moves[c.enemy.move] = flat; s.player.weapon = 'longsword'; s.player.cooldown = 99; s.player.x = 300;
+    const e = s.spawn({ tier: 'leather', dur: 99, ai: 'advance' }); e.y = s.player.y; e.x = 312; e.atkCd = 5;
+    for (let i = 0; i < 40; i++) s.step(1 / 60);
+    assert(Math.abs(e.x - s.player.x) > 20, 'an enemy in your face steps back to blade range'); }
   console.log('PASS enemy blade sweep');
 }
 
