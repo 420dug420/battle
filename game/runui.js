@@ -5,6 +5,7 @@
    ============================================================ */
 import { CFG, applyCmd } from './sim.js';
 import * as R from './run.js';
+import * as IT from './items.js';
 import { makeCampBg, drawCampLive, drawCampOver, drawStation, STATION_TOP } from './camp.js';
 
 const KEY = 'pw.run.profile';
@@ -180,12 +181,18 @@ export function initRunUI(env) {
     const slot = (id, label, name, sub) => '<button class="slot' + (swap === id ? ' on' : '') + '" data-a="swap:' + id + '"><small>' + label + '</small><b>' + esc(name) + '</b><span class="d">' + esc(sub) + '</span></button>';
     const list = rows => '<div class="swaplist"><small>SWAP FOR (owned)</small>' + rows.join('') + '</div>';
     const opt = (a, name, sub, on) => '<button class="sopt" data-a="' + a + '"' + (on ? ' disabled' : '') + '><span>' + esc(name) + '</span><span class="d">' + (on ? 'equipped' : esc(sub)) + '</span></button>';
-    let eq = slot('weapon', 'WEAPON', CFG.weapons[p.weapon].label, (wc.twoHanded ? 'two-handed' : 'one-handed') + ' · dmg ' + wc.dmg + ' · reach ' + wc.reach);
-    if (swap === 'weapon') eq += list(p.owned.weapons.map(k => { const c = CFG.weaponClasses[CFG.weapons[k].cls]; return opt('equip:weapon:' + k, CFG.weapons[k].label, (c.twoHanded ? '2H' : '1H') + ' · dmg ' + c.dmg + (c.twoHanded && p.shield ? ' · shield stowed' : ''), p.weapon === k); }));
-    eq += slot('armor', 'ARMOR', ar.label, Math.round(ar.pct * 100) + '% off hits · durability ' + ar.dur);
-    if (swap === 'armor') eq += list(p.owned.armor.map(k => opt('equip:armor:' + k, CFG.tiers[k].label, Math.round(CFG.tiers[k].pct * 100) + '% off', p.armor === k)));
-    eq += slot('shield', 'SHIELD', sh ? sh.n : 'None', sh ? (wc.twoHanded ? 'stowed: two-handed weapon' : (sh.heavy ? 'blocks heavies' : 'blocks normal hits') + ' · no parry') : 'block key blocks and parries');
-    if (swap === 'shield') eq += list([opt('equip:shield:none', 'None', 'block and parry', !p.shield)].concat(p.owned.shields.map(k => opt('equip:shield:' + k, R.SHIELDS[k].n, R.SHIELDS[k].heavy ? 'blocks heavies' : 'light', p.shield === k))));
+    const eqOn = R.equippedItems(p), live1 = s1 => eqOn.find(it => it.iid === p.eqi[s1]) || null, inm = it => '<span style="color:' + IT.rarityOf(it.rarity).col + '">' + esc(IT.itemName(it)) + '</span>';
+    const islot = (id, label, it, plain, sub) => '<button class="slot' + (swap === id ? ' on' : '') + '" data-a="swap:' + id + '"><small>' + label + '</small><b>' + (it ? inm(it) : esc(plain)) + '</b><span class="d">' + esc(it ? IT.itemLines(it).join(' · ') : sub) + '</span></button>';
+    const iopts = kind => p.items.filter(it => it.slot === kind).map(it => '<button class="sopt" data-a="iequip:' + it.iid + '"' + (eqOn.includes(it) ? ' disabled' : '') + '><span>' + inm(it) + '</span><span class="d">' + (eqOn.includes(it) ? 'equipped' : esc(IT.itemLines(it).join(' · '))) + '</span></button>');
+    let eq = live1('weapon') ? islot('weapon', 'WEAPON', live1('weapon'), '', '') : slot('weapon', 'WEAPON', CFG.weapons[p.weapon].label, (wc.twoHanded ? 'two-handed' : 'one-handed') + ' · dmg ' + wc.dmg + ' · reach ' + wc.reach);
+    if (swap === 'weapon') eq += list(p.owned.weapons.map(k => { const c = CFG.weaponClasses[CFG.weapons[k].cls]; return opt('equip:weapon:' + k, CFG.weapons[k].label, (c.twoHanded ? '2H' : '1H') + ' · dmg ' + c.dmg + (c.twoHanded && p.shield ? ' · shield stowed' : ''), p.weapon === k && !live1('weapon')); }).concat(iopts('weapon')));
+    eq += live1('armor') ? islot('armor', 'ARMOR', live1('armor'), '', '') : slot('armor', 'ARMOR', ar.label, Math.round(ar.pct * 100) + '% off hits · durability ' + ar.dur);
+    if (swap === 'armor') eq += list(p.owned.armor.map(k => opt('equip:armor:' + k, CFG.tiers[k].label, Math.round(CFG.tiers[k].pct * 100) + '% off', p.armor === k && !live1('armor'))).concat(iopts('armor')));
+    eq += live1('shield') ? islot('shield', 'SHIELD', live1('shield'), '', '') : slot('shield', 'SHIELD', sh ? sh.n : 'None', sh ? (wc.twoHanded ? 'stowed: two-handed weapon' : (sh.heavy ? 'blocks heavies' : 'blocks normal hits') + ' · no parry') : 'block key blocks and parries');
+    if (swap === 'shield') eq += list([opt('equip:shield:none', 'None', 'block and parry', !p.shield)].concat(p.owned.shields.map(k => opt('equip:shield:' + k, R.SHIELDS[k].n, R.SHIELDS[k].heavy ? 'blocks heavies' : 'light', p.shield === k && !live1('shield')))).concat(iopts('shield')));
+    for (const sl of ['acc1', 'acc2']) { const it = live1(sl);
+      eq += islot(sl, 'ACCESSORY ' + sl.slice(3), it, 'None', p.items.some(x => x.slot === 'acc') ? 'click to choose' : 'found in chests and on elites and bosses');
+      if (swap === sl) eq += list(['<button class="sopt" data-a="iun:' + sl + '"' + (it ? '' : ' disabled') + '><span>None</span><span class="d">' + (it ? 'take off' : 'empty') + '</span></button>'].concat(p.items.filter(x => x.slot === 'acc').map(x => '<button class="sopt" data-a="iequip:' + x.iid + ':' + sl + '"' + (p.eqi[sl] === x.iid ? ' disabled' : '') + '><span>' + inm(x) + '</span><span class="d">' + (p.eqi[sl] === x.iid ? 'equipped' : esc(IT.itemLines(x).join(' · '))) + '</span></button>'))); }
     for (const sl of [0, 1]) { const k = p.actives[sl];
       eq += slot('act' + sl, 'ACTIVE SKILL (' + (sl ? 'R' : 'E') + ')', k ? R.ACTIVES[k].n : 'None', k ? 'cooldown skill' : (p.owned.actives.length ? 'click to choose' : 'learn active skills at the Trainer'));
       if (swap === 'act' + sl) eq += list([opt('act:' + sl + ':none', 'None', 'empty slot', !k)].concat(p.owned.actives.map(a => opt('act:' + sl + ':' + a, R.ACTIVES[a].n, p.actives.indexOf(a) >= 0 && p.actives[sl] !== a ? 'swaps slots' : '', p.actives[sl] === a)))); }
@@ -200,10 +207,25 @@ export function initRunUI(env) {
           (p.points > 0 ? '<div class="lvup">Level up: ' + p.points + ' point' + (p.points > 1 ? 's' : '') + ' to spend</div>' : '<div class="d">No points to spend. One per level.</div>') + attrs + '</div>' +
         '<div class="scol"><div class="sec">Equipped <small>(click an item to swap it)</small></div><div class="eqgrid"><div class="eqcol">' + eq + '</div>' +
           '<div class="model"><div class="mbox">' + portraitImg(p.model || myModel(), 'full', 130, 'Your profile model') + '</div><div class="d" style="text-align:center">Profile model: what others see in the Book of Swords' + (p.model ? '' : ' (not set: shows your current look)') + '</div><button class="rb go" data-a="model">Set profile model to my current look</button></div></div></div>' +
-        '<div class="scol"><div class="sec">Stats</div><div class="kv"><span>Max HP</span><b>' + d.maxHp + '</b><span>Stamina</span><b>' + d.staminaMax + '</b><span>Damage</span><b>x' + d.dmgMult.toFixed(2) + '</b><span>Move speed</span><b>x' + d.spdMult.toFixed(2) + '</b><span>Stamina regen</span><b>x' + d.regenMult.toFixed(2) + '</b><span>Armor</span><b>' + Math.round(ar.pct * 100) + '%</b><span>Hirelings</span><b>' + p.hirelings.length + ' / ' + d.hireCap + '</b></div>' +
+        '<div class="scol"><div class="sec">Stats</div><div class="kv"><span>Max HP</span><b>' + d.maxHp + '</b><span>Stamina</span><b>' + d.staminaMax + '</b><span>Damage</span><b>x' + d.dmgMult.toFixed(2) + '</b><span>Move speed</span><b>x' + d.spdMult.toFixed(2) + '</b><span>Stamina regen</span><b>x' + d.regenMult.toFixed(2) + '</b><span>Armor</span><b>' + Math.round(Math.min(0.85, ar.pct + d.armorAdd) * 100) + '%</b>' + (d.goldF > 1 ? '<span>Gold found</span><b>+' + Math.round((d.goldF - 1) * 100) + '%</b>' : '') + (d.xpF > 1 ? '<span>XP gained</span><b>+' + Math.round((d.xpF - 1) * 100) + '%</b>' : '') + '<span>Hirelings</span><b>' + p.hirelings.length + ' / ' + d.hireCap + '</b></div>' +
+          '<div class="sec">Bag <small>' + p.items.length + ' / ' + R.RUNCFG.bag + '</small></div><button class="rb go" data-a="bag">Open bag (B)</button>' +
           '<div class="sec">Combo chain <small>' + chainN + ' / 5 slots</small></div><div class="chips">' + chain + '</div>' +
           '<div class="sec">Record</div><div class="kv"><span>Runs</span><b>' + (p.runs || 0) + '</b><span>Best wave</span><b>' + (p.best || 0) + '</b><span>Best style rank</span><b>' + R.RUNCFG.rank.names[p.bestRank || 0] + '</b></div></div>' +
       '</div>' + msg();
+  }
+  /* ---------- B: the bag of rolled items ---------- */
+  let bagSort = 'new';
+  function bagPanel() {
+    const p = profile, eqOn = R.equippedItems(p), ri = it => IT.RARITY.findIndex(r => r.k === it.rarity);
+    const list = p.items.slice(); if (bagSort === 'rare') list.sort((a, b) => ri(b) - ri(a) || b.ilvl - a.ilvl); else if (bagSort === 'slot') list.sort((a, b) => a.slot.localeCompare(b.slot) || ri(b) - ri(a)); else list.reverse();
+    const kind = { weapon: 'Weapon', armor: 'Armor', shield: 'Shield', acc: 'Accessory' };
+    const rows = list.map(it => { const on = eqOn.includes(it) || p.eqi.acc1 === it.iid || p.eqi.acc2 === it.iid, R1 = IT.rarityOf(it.rarity);
+      return '<div class="srow"><span><b style="color:' + R1.col + '">' + esc(IT.itemName(it)) + '</b><br><small>' + R1.n + ' ' + kind[it.slot] + ' · found at wave ' + it.ilvl + '</small></span><span class="d">' + IT.itemLines(it).map(esc).join('<br>') + '</span>' +
+        '<span style="display:flex;gap:4px">' + (on ? '<button class="rb" data-a="iunq:' + it.iid + '">Take off</button>' : '<button class="rb" data-a="iequip:' + it.iid + '">Equip</button>') + '<button class="rb" data-a="isell:' + it.iid + '">Sell ' + IT.sellValue(it) + ' G</button></span></div>'; }).join('');
+    return head('Bag', '<div class="gold">' + p.gold + ' G</div>') +
+      '<div class="sum">' + p.items.length + ' / ' + R.RUNCFG.bag + ' items. Drops come from chests and from elites and bosses; each player gets their own. Leave a run to keep what you found: dying loses it, like the gold. A full bag sells new finds on the spot.</div>' +
+      '<div class="btnrow">Sort: ' + ['new', 'rare', 'slot'].map(k => '<button class="rb"' + (bagSort === k ? ' disabled' : '') + ' data-a="bsort:' + k + '">' + ({ new: 'Newest', rare: 'Rarity', slot: 'Slot' })[k] + '</button>').join(' ') + ' <button class="rb" data-a="sheet">Character (Tab)</button></div>' +
+      (rows || '<p class="d">Empty. Go find something.</p>') + msg();
   }
   /* ---------- the Book of Swords: everyone who has played, from the save server ---------- */
   const book = { list: null, err: '', q: '', sel: null, prof: null, loading: false };
@@ -244,10 +266,11 @@ export function initRunUI(env) {
     const r = run.result; if (!r) return '';
     return '<div class="rhead"><span>' + (r.kind === 'dead' ? 'You fell' : 'Back from the field') + '</span></div>' +
       '<div class="big">Wave ' + r.wave + '</div><div class="sum">Kills ' + r.kills + ' · XP ' + r.xp + (r.levels ? ' · Levels +' + r.levels : '') + '</div>' +
-      (r.kind === 'dead' ? '<div class="big bad">Lost ' + r.lost + ' G</div><p class="d">Gold from this run is gone. Gear, levels, skills and hirelings are safe.</p>' : '<div class="big">+' + r.gold + ' G</div>') +
+      (r.kind === 'dead' ? '<div class="big bad">Lost ' + r.lost + ' G' + (r.lostItems ? ' and ' + r.lostItems + ' item' + (r.lostItems > 1 ? 's' : '') : '') + '</div><p class="d">Gold and items found this run are gone. Gear, levels, skills and hirelings are safe.</p>' : '<div class="big">+' + r.gold + ' G</div>' +
+        ((r.loot || []).length ? '<div class="sec">Found</div>' + r.loot.map(it => '<div class="d"><b style="color:' + IT.rarityOf(it.rarity).col + '">' + esc(IT.itemName(it)) + '</b> · ' + IT.itemLines(it).map(esc).join(' · ') + '</div>').join('') + (r.sold ? '<p class="d">Bag full: sold the rest for ' + r.sold + ' G.</p>' : '') : '')) +
       '<div class="btnrow"><button class="rb go" data-a="camp">' + (run.me.acked ? 'Waiting for the others...' : 'Return to camp') + '</button></div>';
   }
-  const PANELS = { stats: statsPanel, shop: shopPanel, style: stylePanel, hire: hirePanel, cart: cartPanel, vote: votePanel, result: resultPanel, equip: equipPanel, create: createPanel, sheet: sheetPanel, book: bookPanel };
+  const PANELS = { bag: bagPanel, stats: statsPanel, shop: shopPanel, style: stylePanel, hire: hirePanel, cart: cartPanel, vote: votePanel, result: resultPanel, equip: equipPanel, create: createPanel, sheet: sheetPanel, book: bookPanel };
   function render() {
     if (!ui.modal) { ov.innerHTML = ''; return; }
     ov.innerHTML = '<div class="rback' + (ui.modal === 'create' ? ' r-create' : '') + '"><div class="ff rpanel p-' + ui.modal + '">' + PANELS[ui.modal]() + '</div></div>';
@@ -282,6 +305,13 @@ export function initRunUI(env) {
     else if (a === 'dismiss') { R.dismiss(profile, +x); save(); }
     else if (a === 'reset') { if (!ui.confirmReset) { ui.confirmReset = true; note = 'Press Delete save again to wipe your progress.'; render(); return; } ui.confirmReset = false; localStorage.removeItem(KEY); Object.assign(profile, R.newProfile('Baron')); draft = null; run.me.name = profile.name; run.enterCamp(); rebuild(); live.player.x = 150; open('create'); return; }
     else if (a === 'act') { R.equipActive(profile, +x, y); swap = null; rebuild(); }
+    else if (a === 'iequip') { const r = R.equipItem(profile, +x, y); note = r.ok ? '' : r.why; swap = null; rebuild(); }
+    else if (a === 'iun') { R.unequipSlot(profile, x); swap = null; rebuild(); }
+    else if (a === 'iunq') { for (const s1 of IT.SLOTS) if (profile.eqi[s1] === +x) R.unequipSlot(profile, s1); rebuild(); }
+    else if (a === 'isell') { const r = R.sellItem(profile, +x); note = r.ok ? 'Sold for ' + r.gold + ' G.' : r.why; rebuild(); }
+    else if (a === 'bsort') { bagSort = x; }
+    else if (a === 'bag') { swap = null; open('bag'); return; }
+    else if (a === 'sheet') { swap = null; open('sheet'); return; }
     else if (a === 'swap') { swap = swap === x ? null : x; render(); return; }
     else if (a === 'model') { profile.model = myModel(); note = 'Profile model set: this is how you look in the Book of Swords.'; save(); render(); return; }
     else if (a === 'bk') { bookOpen(x); render(); return; }
@@ -327,8 +357,9 @@ export function initRunUI(env) {
   };
   ui.key = (code, act) => {                                          // true when the key was used here
     if (!ui.active) return false;
-    if (ui.modal) { if ((code === 'Escape' || (code === 'Tab' && ui.modal === 'sheet')) && ui.modal !== 'vote' && ui.modal !== 'result' && ui.modal !== 'create') close(); return true; }
+    if (ui.modal) { if ((code === 'Escape' || (code === 'Tab' && ui.modal === 'sheet') || (code === 'KeyB' && ui.modal === 'bag')) && ui.modal !== 'vote' && ui.modal !== 'result' && ui.modal !== 'create') close(); return true; }
     if (code === 'Tab' && run.phase === 'camp') { swap = null; open('sheet'); return true; }
+    if (code === 'KeyB' && run.phase === 'camp') { open('bag'); return true; }
     if (act === 'use' && run.phase === 'camp') { const s = near(); if (s) { if (s.id === 'book') { book.sel = null; book.prof = null; bookLoad(); } open(s.id); } return true; }
     return false;
   };
@@ -413,7 +444,7 @@ export function initRunUI(env) {
       const s = near();
       win(c, 120, H - 40, 400, 32);
       if (s) { txt(c, 'T', 134, H - 20, '#ffe27a', 12); txt(c, s.name + ': ' + s.hint, 152, H - 20, '#fff', 10); }
-      else txt(c, 'W A S D walk · Sign + T · Tab character · The cart starts a run', W / 2, H - 20, '#cfe', 9, 'center');
+      else txt(c, 'W A S D walk · Sign + T · Tab character · B bag · The cart starts a run', W / 2, H - 20, '#cfe', 9, 'center');
     } else {
       // party window (bottom left): you and your hirelings
       const others = live.players.filter(q => q !== p).map(q => { const m = partyOf().find(x => x.pid === q.pid); return { n: (q.name || 'Ally').slice(0, 9), hp: Math.max(0, q.hp), max: q.maxHp, lv: m && m.level, ally: true }; });

@@ -171,4 +171,36 @@ const killAll = r => { for (const e of r.sim.enemies) if (e.state === 'alive') r
   r.die(); r.ack('h'); r.returnToCamp(); assert(s.bounds.right === CFG.arena.right && !s.view, 'camp is back to normal');
   console.log('PASS battlefield: wide field, battle line, bosses');
 }
+// items: rolled gear, the bag, accessory traits, loot per player, kept on leaving, lost on dying
+{
+  const IT = await import('./items.js'), { makeRng } = await import('./sim.js');
+  const rng = makeRng(5), all = []; for (let i = 0; i < 400; i++) all.push(IT.rollItem(rng, 1 + (i % 30)));
+  assert(all.every(it => IT.cleanItem(it) && it.mods.length === IT.rarityOf(it.rarity).mods), 'every roll is a valid item with its rarity\'s mod count');
+  assert(new Set(all.map(it => it.rarity)).size >= 4 && new Set(all.map(it => it.slot)).size === 4, 'rolls cover rarities and slots');
+  assert(!all.some(it => it.slot === 'armor' && it.base === 'plate' && it.ilvl < 10), 'no plate before wave 10');
+  assert(IT.cleanItem({ slot: 'weapon', base: 'nuke' }) === null && IT.cleanItem({ slot: 'acc', base: 'leech', rarity: 'magic', mods: [{ k: 'dmg', v: 9999 }] }).mods[0].v < 100, 'junk is refused, huge numbers are capped');
+  const p = R.newProfile('I'), d0 = R.derive(p);
+  R.addItem(p, { slot: 'weapon', base: 'axe', rarity: 'rare', ilvl: 4, mods: [{ k: 'dmg', v: 10 }, { k: 'gold', v: 8 }] });
+  R.addItem(p, { slot: 'acc', base: 'doublejump', rarity: 'magic', ilvl: 4, mods: [{ k: 'hp', v: 5 }] });
+  R.addItem(p, { slot: 'acc', base: 'freedash', rarity: 'common', ilvl: 4, mods: [] });
+  const [w, a1, a2] = p.items; assert(R.equipItem(p, w.iid).ok && p.weapon === 'axe', 'equipping a weapon item wields its base');
+  R.equipItem(p, a1.iid); R.equipItem(p, a2.iid); assert(p.eqi.acc1 === a1.iid && p.eqi.acc2 === a2.iid, 'two accessory slots');
+  const d1 = R.derive(p); assert(Math.abs(d1.dmgMult - d0.dmgMult * 1.1) < 1e-9 && d1.maxHp === d0.maxHp + 5 && d1.goldF > 1 && d1.traits.includes('doublejump'), 'mods and traits count');
+  R.equipWeapon(p, 'longsword'); assert(R.derive(p).dmgMult === d0.dmgMult, 'a shop weapon in hand turns the weapon item off');
+  const g0 = p.gold; assert(R.sellItem(p, a2.iid).ok && p.gold > g0 && p.eqi.acc2 === null, 'selling takes it off and pays');
+  const back = R.fromJSON(R.toJSON(p)); assert(back.items.length === 2 && back.eqi.acc1 === a1.iid, 'items survive a save');
+  // traits reach the sim: double jump, free dash, dead man's ring
+  { const { sim, p: q, r } = mkRun(); R.addItem(q, { slot: 'acc', base: 'doublejump', rarity: 'common', ilvl: 1, mods: [] }); R.addItem(q, { slot: 'acc', base: 'deadman', rarity: 'common', ilvl: 1, mods: [] });
+    R.equipItem(q, q.items[0].iid); R.equipItem(q, q.items[1].iid); go(r); const pl = sim.players[0]; assert(pl.traits.doublejump && pl.traits.deadman, 'traits on the fighter');
+    applyCmd(sim, { t: 'input', jump: true }); sim.step(1 / 60); applyCmd(sim, { t: 'input', jump: false }); run(sim, 0.12); const z1 = pl.vz; applyCmd(sim, { t: 'input', jump: true }); sim.step(1 / 60); assert(pl.air && pl.vz > z1 + 40 && pl.dj, 'a second jump in the air');
+    run(sim, 1); pl.hp = 1; pl.inv = false; const e = sim.enemies.find(x => x.state === 'alive') || sim.spawn({ kind: 'fodder' }); sim.enemyHitsPlayer(e, false); assert(pl.hp === 1 && pl.dmUsed, 'dead man\'s ring denies one death'); sim.enemyHitsPlayer(e, false); assert(pl.hp <= 0, 'only once'); }
+  // loot: chests give every player an item; leaving keeps it, dying loses it
+  { const { sim, p: q, r } = mkRun(6); go(r); sim.feed.push({ t: 'chest', gold: 5 }); r.update(1 / 60); assert(r.me.loot.length === 1, 'a chest gives an item');
+    sim.feed.push({ t: 'kill', kind: 'general', pid: null }); r.update(1 / 60); assert(r.me.loot.length === 2, 'the general always drops');
+    r.wave = 5; r.phase = 'vote'; r.vote(true); assert(q.items.length === 2 && r.result.loot.length === 2, 'leaving puts the loot in the bag');
+    r.ack(r.me.pid); go(r); sim.feed.push({ t: 'chest', gold: 5 }); r.update(1 / 60); r.die(); assert(q.items.length === 2 && r.result.lostItems === 1, 'dying loses the run\'s loot'); }
+  // a guest's loot comes in the result, cleaned
+  { const g = R.newProfile('G'); R.applyRemoteResult(g, { kind: 'left', wave: 5, gold: 10, xp: 5, loot: [{ slot: 'shield', base: 'buckler', rarity: 'magic', ilvl: 5, mods: [{ k: 'hp', v: 4 }] }, { slot: 'bad' }] }); assert(g.items.length === 1 && g.items[0].iid, 'a guest gets their loot; junk dropped'); }
+  console.log('PASS items: rolls, bag, accessories, traits, loot');
+}
 console.log('ALL RUN TESTS PASSED');

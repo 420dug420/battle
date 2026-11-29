@@ -87,7 +87,7 @@ canvas.prev { width: 100%; height: auto; image-rendering: pixelated; border: 1px
 #runui { position: absolute; left: 0; top: 0; right: 0; aspect-ratio: 16 / 9; pointer-events: none; }
 #runui .rback.r-create { justify-content: flex-end; background: transparent; padding-right: 12px; } .rpanel.p-create { width: min(46%, 300px); }
 
-.rpanel.p-sheet, .rpanel.p-book { width: min(97%, 1080px); }
+.rpanel.p-sheet, .rpanel.p-book { width: min(97%, 1080px); } .rpanel.p-bag { width: min(94%, 820px); }
 #runui .sheet { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.35fr) minmax(0, 0.9fr); gap: 14px; }
 #runui .scol { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 #runui .who { display: flex; gap: 10px; align-items: center; }
@@ -16253,7 +16253,8 @@ void main(){
         break;
       case "set": {
         const tp2 = sim.players[c.p | 0] || sim.player;
-        for (const k of ["weapon", "dex", "dmgOverride", "inv", "move", "kindMoves", "skills", "chainStyles", "armorPct", "dur", "durMax", "broken", "hp", "maxHp", "san", "chr", "dmgMult", "spdMult", "regenMult", "staminaMax", "stamina", "kindStyles", "juggle", "grace", "shield", "actives"]) if (k in c) tp2[k] = c[k];
+        for (const k of ["weapon", "dex", "dmgOverride", "inv", "move", "kindMoves", "skills", "chainStyles", "armorPct", "dur", "durMax", "broken", "hp", "maxHp", "san", "chr", "dmgMult", "spdMult", "regenMult", "staminaMax", "stamina", "kindStyles", "juggle", "grace", "shield", "actives", "traits"]) if (k in c) tp2[k] = c[k];
+        if ("traits" in c) tp2.dmUsed = false;
         break;
       }
       case "ally":
@@ -16877,7 +16878,13 @@ void main(){
           p.z = 0;
           p.vz = 0;
           p.air = false;
+          p.dj = false;
           this.burst(p.x, p.y, 4, "#8a7a6a", 50);
+        } else if (pr2.jump && !p.dj && !p.swing && p.traits && p.traits.doublejump) {
+          p.dj = true;
+          p.vz = J.vz * 0.85;
+          p.jumpT = 0;
+          this.burst(p.x, p.y - p.z, 6, "#dfe8ff", 70);
         }
       }
       if (pr2.jump && !p.air && !p.dash && !p.swing && !p.blocking && !p.grab) {
@@ -16901,8 +16908,9 @@ void main(){
         if (d.t >= D.dur) p.dash = null;
         return;
       }
-      if (pr2.dash && !p.swing && !p.air && p.stamina >= S.dashCost) {
-        p.stamina -= S.dashCost;
+      const dashCost = p.traits && p.traits.freedash ? 0 : S.dashCost;
+      if (pr2.dash && !p.swing && !p.air && p.stamina >= dashCost) {
+        p.stamina -= dashCost;
         p.stamRegenT = S.regenDelay;
         p.blocking = false;
         const dx2 = mag > 0.1 ? ix2 / mag : p.face, dy = mag > 0.1 ? iy / mag : 0;
@@ -17126,7 +17134,7 @@ void main(){
       const F = G2[g.phase];
       if (!g.hit && g.t >= F.hitAt) {
         g.hit = true;
-        const w = this.weaponInfo(), raw = Math.max(1, Math.floor(w.dmg * F.mult + 1e-9));
+        const w = this.weaponInfo(), raw = Math.max(1, Math.floor(w.dmg * F.mult * (g.phase === "throw" && p.traits && p.traits.throw3 ? 3 : 1) + 1e-9));
         this.text(p.x, p.y - 112, g.phase.toUpperCase(), "#ffd27a", 11);
         this.shake = Math.max(this.shake, 0.14);
         this.applyHit(e, raw, null, g.phase);
@@ -17175,7 +17183,7 @@ void main(){
         f.hit.push(o.id);
         o.stun = Math.max(o.stun || 0, 1);
         o.atk = null;
-        const raw = Math.max(1, Math.floor(this.weaponInfo().dmg * c.grab.throw.bowl + 1e-9));
+        const raw = Math.max(1, Math.floor(this.weaponInfo().dmg * c.grab.throw.bowl * (this.player && this.player.traits && this.player.traits.throw3 ? 3 : 1) + 1e-9));
         this.applyHit(o, raw, null, "bowl");
         this.text(o.x, o.y - 120, "STRIKE!", "#ffd27a", 10);
       }
@@ -17378,6 +17386,9 @@ void main(){
     applyHit(e, raw, swing, fin) {
       const c = this.cfg, p = this.player;
       if (p && p.protT > 0 && (swing || fin)) raw = raw * c.guardZone.boost;
+      const T = p && (swing || fin) && this.credit === p.pid ? p.traits : null;
+      if (T && T.bloodpact && p.hp > 0 && p.hp < p.maxHp * 0.3) raw = raw * 1.4;
+      if (T && T.juggler && (e.jug || e.z > 4)) raw = raw * 1.5;
       const otg = !!(e.down && e.stun > 0 && !e.jug && !e.fly && (swing || fin) && c.otg);
       if (otg) {
         raw = raw * c.otg.mult;
@@ -17479,6 +17490,10 @@ void main(){
     }
     kill(e, dramatic, swing) {
       const p = this.player;
+      if (p && p.traits && p.traits.leech && this.credit === p.pid && p.hp > 0) {
+        p.hp = Math.min(p.maxHp, p.hp + 2);
+        this.text(p.x, p.y - 108, "+2", "#7adf8a", 9);
+      }
       this.feed.push({ t: "kill", kind: e.kind || "soldier", tier: e.tier, x: e.x, y: e.y, pid: this.credit });
       if (this.feed.length > 300) this.feed.shift();
       e.state = "dying";
@@ -18230,6 +18245,18 @@ void main(){
         const r = this.takeHit(p, Math.floor(c.enemy.atkDmg * (e.dmgK || 1) * (heavy ? c.enemyHeavy.dmgMult : 1) + 1e-9));
         this.text(p.x, p.y - 96, "-" + r.dmg, "#ff7a6a", 10);
         this.feed.push({ t: "hurt", dmg: r.dmg, pid: p.pid });
+        if (p.hp <= 0 && p.traits && p.traits.deadman && !p.dmUsed) {
+          p.dmUsed = true;
+          p.hp = 1;
+          this.text(p.x, p.y - 122, "DEATH DENIED", "#d8c8ff", 11);
+          this.burst(p.x, p.y - 50, 14, "#d8c8ff", 130);
+        }
+        if (p.traits && p.traits.thorns && e.state === "alive" && e.hp > 0 && this.enemies.includes(e)) {
+          const keep = this.credit;
+          this.credit = p.pid;
+          this.applyHit(e, 3, null);
+          this.credit = keep;
+        }
         if (r.broke) {
           this.say("break", "Your armor broke.");
           this.text(p.x, p.y - 110, "ARMOR BROKEN", "#ff9a6a", 9);
@@ -18423,6 +18450,7 @@ void main(){
     STYLE_PRICE_CUSTOM: () => STYLE_PRICE_CUSTOM,
     UPGRADES: () => UPGRADES,
     WEAPON_PRICE: () => WEAPON_PRICE,
+    addItem: () => addItem,
     addXp: () => addXp,
     allySpec: () => allySpec,
     applyRemoteResult: () => applyRemoteResult,
@@ -18435,17 +18463,21 @@ void main(){
     dismiss: () => dismiss,
     equipActive: () => equipActive,
     equipArmor: () => equipArmor,
+    equipItem: () => equipItem,
     equipShield: () => equipShield,
     equipWeapon: () => equipWeapon,
+    equippedItems: () => equippedItems,
     fromJSON: () => fromJSON,
     hire: () => hire,
     hirelingXp: () => hirelingXp,
+    itemById: () => itemById,
     learnStyle: () => learnStyle,
     newProfile: () => newProfile,
     nextChainUnlock: () => nextChainUnlock,
     publicProfile: () => publicProfile,
     recruits: () => recruits,
     resolveStyles: () => resolveStyles,
+    sellItem: () => sellItem,
     setChain: () => setChain,
     setRole: () => setRole,
     spendPoint: () => spendPoint,
@@ -18456,10 +18488,144 @@ void main(){
     toggleSkill: () => toggleSkill,
     trainFromUse: () => trainFromUse,
     twoHanded: () => twoHanded,
+    unequipSlot: () => unequipSlot,
     upgradePrice: () => upgradePrice,
     wavePlan: () => wavePlan,
     xpNeed: () => xpNeed
   });
+
+  // game/items.js
+  var RARITY = [
+    { k: "common", n: "Common", col: "#c8c2b4", mods: 0, w: 55, sell: 4 },
+    { k: "magic", n: "Magic", col: "#6aa8ff", mods: 1, w: 28, sell: 10 },
+    { k: "rare", n: "Rare", col: "#ffd24a", mods: 2, w: 12, sell: 25 },
+    { k: "epic", n: "Epic", col: "#c27aff", mods: 3, w: 4, sell: 60 },
+    { k: "legendary", n: "Legendary", col: "#ff8a3a", mods: 3, w: 1, sell: 150, boost: 1.5 }
+  ];
+  var rarityOf = (k) => RARITY.find((r) => r.k === k) || RARITY[0];
+  var MODS = {
+    dmg: { n: "damage", lo: 3, hi: 7, pct: true, pre: "Keen", suf: "of Ruin" },
+    hp: { n: "max HP", lo: 3, hi: 7, pre: "Stout", suf: "of the Ox" },
+    sta: { n: "stamina", lo: 5, hi: 12, pre: "Tireless", suf: "of the Mule" },
+    spd: { n: "move speed", lo: 2, hi: 5, pct: true, pre: "Swift", suf: "of the Hare" },
+    regen: { n: "stamina regen", lo: 5, hi: 12, pct: true, pre: "Breathing", suf: "of the Wind" },
+    armor: { n: "armor", lo: 1, hi: 3, pct: true, pre: "Riveted", suf: "of the Turtle" },
+    gold: { n: "gold found", lo: 4, hi: 10, pct: true, pre: "Gilded", suf: "of Greed" },
+    xp: { n: "XP gained", lo: 4, hi: 10, pct: true, pre: "Wise", suf: "of the Owl" }
+  };
+  var SLOT_MODS = { weapon: ["dmg", "spd", "regen", "gold", "xp"], armor: ["hp", "armor", "sta", "regen"], shield: ["hp", "armor", "sta"], acc: Object.keys(MODS) };
+  var ilvlK = (ilvl) => 1 + Math.min(40, Math.max(0, ilvl | 0)) * 0.025;
+  var modCap = (k) => Math.ceil(MODS[k].hi * ilvlK(40) * 1.5);
+  var TRAITS = {
+    doublejump: { n: "Cricket's Garter", d: "Jump again in mid-air.", in: "sim" },
+    throw3: { n: "Ogre's Knuckle", d: "Throws hit for triple damage.", in: "sim" },
+    leech: { n: "Leech Tooth", d: "Each kill heals 2 HP.", in: "sim" },
+    thorns: { n: "Hedgehog Brooch", d: "Enemies that hit you take 3 damage.", in: "sim" },
+    deadman: { n: "Dead Man's Ring", d: "Once per run, a killing blow leaves you at 1 HP.", in: "sim" },
+    bloodpact: { n: "Blood Pact Locket", d: "+40% damage while under 30% HP.", in: "sim" },
+    juggler: { n: "Juggler's Bell", d: "Enemies in the air take 50% more damage.", in: "sim" },
+    freedash: { n: "Wind Anklet", d: "Dashing costs no stamina.", in: "sim" },
+    gambler: { n: "Gambler's Die", d: "Kill gold comes in as nothing or double, at random.", in: "run" },
+    magpie: { n: "Magpie Feather", d: "Better odds of finding rare loot.", in: "run" }
+  };
+  var SIM_TRAITS = Object.keys(TRAITS).filter((k) => TRAITS[k].in === "sim");
+  var SLOTS = ["weapon", "armor", "shield", "acc1", "acc2"];
+  var SHIELD_N = { buckler: "Buckler", heater: "Heater shield", kite: "Kite shield" };
+  var WEAPON_BASES = ["longsword", "axe", "mace", "spear", "greatsword"];
+  var ARMOR_AT = { leather: 0, mail: 5, plate: 10 };
+  var SHIELD_AT = { buckler: 0, heater: 5, kite: 10 };
+  var LEGEND = ["Gravewake", "Mournhew", "the Black Oath", "Widowmaker", "Saint Ash", "the Last Lantern", "Hollowcrown", "Crowfeast"];
+  function baseLabel(it) {
+    if (it.slot === "weapon") return (CFG.weapons[it.base] || { label: it.base }).label;
+    if (it.slot === "armor") return (CFG.tiers[it.base] || { label: it.base }).label;
+    if (it.slot === "shield") return SHIELD_N[it.base] || it.base;
+    return (TRAITS[it.base] || { n: it.base }).n;
+  }
+  function itemName(it) {
+    const b = baseLabel(it), m = it.mods || [];
+    if (it.rarity === "legendary") return it.legend ? it.legend + " (" + b + ")" : b;
+    if (!m.length) return b;
+    return (MODS[m[0].k] ? MODS[m[0].k].pre + " " : "") + b + (m[1] && MODS[m[1].k] ? " " + MODS[m[1].k].suf : "");
+  }
+  var modText = (m) => "+" + m.v + (MODS[m.k].pct ? "% " : " ") + MODS[m.k].n;
+  function itemLines(it) {
+    const out = [];
+    if (it.slot === "acc" && TRAITS[it.base]) out.push(TRAITS[it.base].d);
+    if (it.slot === "weapon" && CFG.weapons[it.base]) {
+      const c = CFG.weaponClasses[CFG.weapons[it.base].cls];
+      out.push((c.twoHanded ? "2H" : "1H") + " \xB7 dmg " + c.dmg + " \xB7 reach " + c.reach);
+    }
+    if (it.slot === "armor" && CFG.tiers[it.base]) out.push(Math.round(CFG.tiers[it.base].pct * 100) + "% off hits \xB7 durability " + CFG.tiers[it.base].dur);
+    for (const m of it.mods || []) if (MODS[m.k]) out.push(modText(m));
+    return out;
+  }
+  var sellValue = (it) => Math.round(rarityOf(it.rarity).sell * (1 + 0.04 * Math.min(40, it.ilvl || 0)));
+  function pickW(rng4, list) {
+    let t = 0;
+    for (const x of list) t += x.w;
+    let r = rng4() * t;
+    for (const x of list) {
+      r -= x.w;
+      if (r <= 0) return x;
+    }
+    return list[list.length - 1];
+  }
+  function rollItem(rng4, ilvl, opt) {
+    opt = opt || {};
+    const luck = opt.luck || 0, lv = Math.max(1, ilvl | 0);
+    const slot = opt.slot || pickW(rng4, [{ k: "weapon", w: 30 }, { k: "armor", w: 25 }, { k: "shield", w: 15 }, { k: "acc", w: 18 }]).k;
+    const up2 = 1 + lv * 0.04 + luck * 2;
+    const rar = pickW(rng4, RARITY.map((r, i15) => ({ r, w: i15 === 0 ? r.w : r.w * up2 }))).r;
+    let base;
+    if (slot === "weapon") base = WEAPON_BASES[Math.floor(rng4() * WEAPON_BASES.length)];
+    else if (slot === "armor") {
+      const ok = Object.keys(ARMOR_AT).filter((k) => lv >= ARMOR_AT[k]);
+      base = ok[Math.floor(rng4() * ok.length)];
+    } else if (slot === "shield") {
+      const ok = Object.keys(SHIELD_AT).filter((k) => lv >= SHIELD_AT[k]);
+      base = ok[Math.floor(rng4() * ok.length)];
+    } else {
+      const ks2 = Object.keys(TRAITS);
+      base = ks2[Math.floor(rng4() * ks2.length)];
+    }
+    const pool = SLOT_MODS[slot].slice(), mods = [], boost = rar.boost || 1;
+    for (let i15 = 0; i15 < rar.mods && pool.length; i15++) {
+      const k = pool.splice(Math.floor(rng4() * pool.length), 1)[0], M = MODS[k];
+      mods.push({ k, v: Math.max(1, Math.round((M.lo + rng4() * (M.hi - M.lo)) * ilvlK(lv) * boost)) });
+    }
+    const it = { slot, base, rarity: rar.k, ilvl: lv, mods };
+    if (rar.k === "legendary") it.legend = LEGEND[Math.floor(rng4() * LEGEND.length)];
+    return it;
+  }
+  function cleanItem(o) {
+    if (!o || typeof o !== "object") return null;
+    const slot = ["weapon", "armor", "shield", "acc"].includes(o.slot) ? o.slot : null;
+    if (!slot) return null;
+    const okBase = slot === "weapon" ? WEAPON_BASES.includes(o.base) : slot === "armor" ? o.base in ARMOR_AT : slot === "shield" ? o.base in SHIELD_AT : o.base in TRAITS;
+    if (!okBase) return null;
+    const rar = rarityOf(o.rarity), seen = /* @__PURE__ */ new Set(), mods = [];
+    for (const m of (Array.isArray(o.mods) ? o.mods : []).slice(0, rar.mods)) {
+      if (!m || !MODS[m.k] || seen.has(m.k) || !SLOT_MODS[slot].includes(m.k)) continue;
+      seen.add(m.k);
+      const v2 = Math.floor(+m.v);
+      if (!(v2 >= 1)) continue;
+      mods.push({ k: m.k, v: Math.min(modCap(m.k), v2) });
+    }
+    const it = { slot, base: o.base, rarity: rar.k, ilvl: Math.max(1, Math.min(500, Math.floor(+o.ilvl) || 1)), mods };
+    if (o.iid != null) it.iid = Math.max(0, Math.floor(+o.iid) || 0);
+    if (rar.k === "legendary" && LEGEND.includes(o.legend)) it.legend = o.legend;
+    return it;
+  }
+  function sumItems(items) {
+    const s = { dmg: 0, hp: 0, sta: 0, spd: 0, regen: 0, armor: 0, gold: 0, xp: 0, traits: [] };
+    for (const it of items) {
+      for (const m of it.mods || []) if (m.k in s) s[m.k] += m.v;
+      if (it.slot === "acc" && TRAITS[it.base] && !s.traits.includes(it.base)) s.traits.push(it.base);
+    }
+    return s;
+  }
+
+  // game/run.js
   var ATTRS = ["str", "dex", "agi", "int", "con", "wis", "ldr", "chr", "san"];
   var ATTR_INFO = {
     str: { n: "STR", d: "More damage on every swing, throw and slam." },
@@ -18500,6 +18666,10 @@ void main(){
     use: { threshold: 60, cap: 5 },
     // each 60 uses of an attribute's kind of action grows it by 1, up to +5 (the hybrid growth)
     rank: { names: ["D", "C", "B", "A", "S"], at: [0, 20, 40, 65, 90], gain: 4, repeat: -6, decay: 6, idle: 3, goldMult: 0.1, dmgBonus: 0.05 },
+    bag: 30,
+    // items carried; a drop into a full bag is sold at once
+    loot: { chest: 1, kill: { tank: 0.06, elite: 0.3, knight: 0.6, general: 1 }, bossLuck: 0.5, magpie: 0.35 },
+    // drop chance per player; bosses roll luckier
     hire: { fee: { leather: 40, mail: 100, plate: 240 }, hp: { leather: 18, mail: 24, plate: 32 }, xpPerLevel: 5, levelBonus: 0.1 }
   };
   function newProfile(name) {
@@ -18524,6 +18694,9 @@ void main(){
       actives: [null, null],
       owned: { weapons: ["longsword"], armor: ["leather"], shields: [], skills: [], actives: [] },
       skills: [],
+      items: [],
+      eqi: { weapon: null, armor: null, shield: null, acc1: null, acc2: null },
+      nextIid: 1,
       upgrades: { hp: 0, stamina: 0, damage: 0, slots: 0, chain: 0 },
       styles: { owned: ["cut", "chop"], chain: ["cut", "chop"], roles: { heavy: null, dash: null, counter: null, jump: null } },
       hirelings: [],
@@ -18551,6 +18724,16 @@ void main(){
       p.upgrades = Object.assign({}, newProfile().upgrades, o.upgrades || {});
       p.styles = Object.assign({}, newProfile().styles, o.styles || {});
       p.styles.roles = Object.assign({}, newProfile().styles.roles, p.styles.roles || {});
+      p.items = (Array.isArray(p.items) ? p.items : []).map(cleanItem).filter(Boolean).slice(0, RUNCFG.bag);
+      p.items.forEach((it) => {
+        if (!it.iid) it.iid = 0;
+      });
+      p.nextIid = Math.max(p.nextIid | 0, 1, ...p.items.map((it) => it.iid + 1));
+      p.items.forEach((it) => {
+        if (!it.iid) it.iid = p.nextIid++;
+      });
+      p.eqi = Object.assign({}, newProfile().eqi, o.eqi || {});
+      for (const k of SLOTS) if (!p.items.some((it) => it.iid === p.eqi[k])) p.eqi[k] = null;
       return p;
     } catch (e) {
       return null;
@@ -18577,14 +18760,18 @@ void main(){
   }
   function derive(p) {
     const R3 = RUNCFG, b = R3.base, A = (a) => attr(p, a);
-    const ldr = A("ldr"), chr = A("chr");
+    const ldr = A("ldr"), chr = A("chr"), I = sumItems(equippedItems(p));
     return {
-      dmgMult: (1 + R3.str.dmg * (A("str") - b)) * (1 + 0.05 * p.upgrades.damage),
+      dmgMult: (1 + R3.str.dmg * (A("str") - b)) * (1 + 0.05 * p.upgrades.damage) * (1 + I.dmg / 100),
+      armorAdd: I.armor / 100,
+      goldF: 1 + I.gold / 100,
+      xpF: 1 + I.xp / 100,
+      traits: I.traits,
       dex: A("dex"),
-      spdMult: 1 + R3.agi.speed * (A("agi") - b),
-      regenMult: 1 + R3.agi.regen * (A("agi") - b),
-      maxHp: CFG.player.hp + R3.con.hp * (A("con") - b) + 4 * p.upgrades.hp,
-      staminaMax: CFG.stamina.max + R3.con.stamina * (A("con") - b) + 10 * p.upgrades.stamina,
+      spdMult: (1 + R3.agi.speed * (A("agi") - b)) * (1 + I.spd / 100),
+      regenMult: (1 + R3.agi.regen * (A("agi") - b)) * (1 + I.regen / 100),
+      maxHp: CFG.player.hp + R3.con.hp * (A("con") - b) + 4 * p.upgrades.hp + I.hp,
+      staminaMax: CFG.stamina.max + R3.con.stamina * (A("con") - b) + 10 * p.upgrades.stamina + I.sta,
       hireCap: Math.min(R3.maxHirelings, 1 + Math.max(0, Math.floor((ldr - b) / R3.ldr.perSlot))),
       hireStrength: 1 + R3.ldr.strength * (ldr - b),
       hireDiscount: Math.min(R3.chr.maxDiscount, Math.max(0, R3.chr.discount * (chr - b))),
@@ -18693,8 +18880,8 @@ void main(){
     }
     return { ok: false, why: "Unknown item." };
   }
-  var equipWeapon = (p, k) => p.owned.weapons.includes(k) ? (p.weapon = k, true) : false;
-  var equipArmor = (p, k) => p.owned.armor.includes(k) ? (p.armor = k, true) : false;
+  var equipWeapon = (p, k) => p.owned.weapons.includes(k) ? (p.weapon = k, p.eqi.weapon = null, true) : false;
+  var equipArmor = (p, k) => p.owned.armor.includes(k) ? (p.armor = k, p.eqi.armor = null, true) : false;
   function equipActive(p, slot, k) {
     slot = slot | 0;
     if (slot < 0 || slot > 1) return false;
@@ -18708,7 +18895,71 @@ void main(){
     p.actives[slot] = k;
     return true;
   }
-  var equipShield = (p, k) => !k || k === "none" ? (p.shield = null, true) : p.owned.shields.includes(k) ? (p.shield = k, true) : false;
+  var equipShield = (p, k) => !k || k === "none" ? (p.shield = null, p.eqi.shield = null, true) : p.owned.shields.includes(k) ? (p.shield = k, p.eqi.shield = null, true) : false;
+  var itemById = (p, iid) => (p.items || []).find((it) => it.iid === iid) || null;
+  function equippedItems(p) {
+    const out = [], e = p.eqi || {};
+    for (const s of SLOTS) {
+      const it = e[s] != null && itemById(p, e[s]);
+      if (!it) continue;
+      if (s === "weapon" && p.weapon !== it.base || s === "armor" && p.armor !== it.base || s === "shield" && (p.shield !== it.base || twoHanded(p.weapon))) continue;
+      out.push(it);
+    }
+    return out;
+  }
+  function addItem(p, it) {
+    if (p.items.length >= RUNCFG.bag) {
+      const g = sellValue(it);
+      p.gold += g;
+      return g;
+    }
+    p.items.push(Object.assign({}, it, { iid: p.nextIid++ }));
+    return "bag";
+  }
+  function equipItem(p, iid, slot) {
+    const it = itemById(p, iid);
+    if (!it) return { ok: false, why: "No such item." };
+    if (it.slot === "acc") {
+      slot = slot === "acc1" || slot === "acc2" ? slot : p.eqi.acc1 == null ? "acc1" : p.eqi.acc2 == null ? "acc2" : "acc1";
+      const o = slot === "acc1" ? "acc2" : "acc1";
+      if (p.eqi[o] === iid) p.eqi[o] = null;
+      p.eqi[slot] = iid;
+      return { ok: true };
+    }
+    if (it.slot === "weapon") {
+      p.weapon = it.base;
+      p.eqi.weapon = iid;
+      return { ok: true };
+    }
+    if (it.slot === "armor") {
+      p.armor = it.base;
+      p.eqi.armor = iid;
+      return { ok: true };
+    }
+    if (it.slot === "shield") {
+      if (twoHanded(p.weapon)) return { ok: false, why: "A two-handed weapon leaves no hand for a shield." };
+      p.shield = it.base;
+      p.eqi.shield = iid;
+      return { ok: true };
+    }
+    return { ok: false, why: "Cannot equip that." };
+  }
+  function unequipSlot(p, slot) {
+    if (!(slot in p.eqi)) return false;
+    const it = itemById(p, p.eqi[slot]);
+    p.eqi[slot] = null;
+    if (it && slot === "shield") p.shield = null;
+    return true;
+  }
+  function sellItem(p, iid) {
+    const it = itemById(p, iid);
+    if (!it) return { ok: false, why: "No such item." };
+    for (const s of SLOTS) if (p.eqi[s] === iid) unequipSlot(p, s);
+    p.items = p.items.filter((x) => x !== it);
+    const g = sellValue(it);
+    p.gold += g;
+    return { ok: true, gold: g };
+  }
   var twoHanded = (w) => !!(CFG.weapons[w] && CFG.weaponClasses[CFG.weapons[w].cls].twoHanded);
   var STYLE_PRICE = { cut: 0, chop: 0, attack2: 40, lunge: 60 };
   var STYLE_PRICE_CUSTOM = 80;
@@ -18840,7 +19091,8 @@ void main(){
       shield: p.shield || null,
       actives: (p.actives || [null, null]).slice(0, 2),
       skills: p.skills.slice(),
-      d: { dex: d.dex, maxHp: d.maxHp, staminaMax: d.staminaMax, dmgMult: d.dmgMult, spdMult: d.spdMult, regenMult: d.regenMult },
+      d: { dex: d.dex, maxHp: d.maxHp, staminaMax: d.staminaMax, dmgMult: d.dmgMult, spdMult: d.spdMult, regenMult: d.regenMult, armorAdd: d.armorAdd, goldF: d.goldF, xpF: d.xpF },
+      traits: d.traits.slice(),
       styles: { chain: p.styles.chain.slice(0, d.chainSlots), roles: Object.assign({}, p.styles.roles) },
       hirelings: p.hirelings.map((h) => allySpec(h, p))
     };
@@ -18934,7 +19186,31 @@ void main(){
       return RUNCFG.rank.names[this.tier];
     }
     goldMult(m) {
-      return 1 + RUNCFG.rank.goldMult * this.tierOf(m || this.me);
+      m = m || this.me;
+      return (1 + RUNCFG.rank.goldMult * this.tierOf(m)) * (m.build && m.build.d && m.build.d.goldF || 1);
+    }
+    hasTrait(m, k) {
+      return !!(m.build && Array.isArray(m.build.traits) && m.build.traits.includes(k));
+    }
+    /* loot: every player rolls their own; elites and bosses may drop, chests always do */
+    lootKill(f) {
+      const L = RUNCFG.loot, ch2 = L.kill[f.kind] || 0;
+      if (!ch2) return;
+      const boss = !!(CFG.kinds[f.kind] && CFG.kinds[f.kind].boss) || f.kind === "general" || f.kind === "knight";
+      for (const m of this.members) if (this.lootRng() < ch2) this.giveLoot(m, boss ? L.bossLuck : 0);
+    }
+    giveLoot(m, luck) {
+      if (!this.lootRng) this.lootRng = makeRng(hash32(this.seed, 999));
+      const it = rollItem(this.lootRng, Math.max(1, this.wave), { luck: luck + (this.hasTrait(m, "magpie") ? RUNCFG.loot.magpie : 0) });
+      if (!m.loot) m.loot = [];
+      m.loot.push(it);
+      const q = this.pl(m), R3 = rarityOf(it.rarity);
+      if (q) {
+        this.sim.text(q.x, q.y - 130, "\u25C6 " + itemName(it), R3.col, it.rarity === "common" ? 9 : 11);
+        if (it.rarity !== "common") this.sim.burst(q.x, q.y - 60, 10, R3.col, 110);
+      }
+      this.say(m.name + " found " + (it.rarity === "common" ? "" : R3.n + " ") + itemName(it) + ".");
+      return it;
     }
     byPid(pid) {
       return this.members.find((m) => m.pid === pid) || null;
@@ -19022,8 +19298,9 @@ void main(){
         dmgMult: d.dmgMult * bonus,
         spdMult: d.spdMult,
         regenMult: d.regenMult,
-        armorPct: tier.pct,
+        armorPct: Math.min(0.85, tier.pct + (d.armorAdd || 0)),
         dur: tier.dur,
+        traits: Object.fromEntries((b.traits || []).filter((k) => SIM_TRAITS.includes(k)).map((k) => [k, true])),
         durMax: tier.dur,
         broken: false,
         inv: !inRun,
@@ -19125,6 +19402,7 @@ void main(){
       this.result = null;
       this.members.forEach((m, k) => {
         if (m.p) m.p.runs++;
+        m.loot = [];
         m.gold = 0;
         m.kills = 0;
         m.xpGain = 0;
@@ -19144,6 +19422,7 @@ void main(){
         q.grab = null;
         this.applyBuild(true, m);
       });
+      this.lootRng = makeRng(hash32(this.seed, (this.me.p && this.me.p.runs || 0) + 101));
       this.spawnAllies();
       this.say("The run begins.");
       this.startWave(1);
@@ -19216,11 +19495,15 @@ void main(){
       for (const f of feed) {
         const who = f.pid != null ? [this.byPid(f.pid)].filter(Boolean) : f.t === "kill" ? this.members : [this.me];
         if (f.t === "chest") {
-          for (const m of this.members) m.gold += Math.round(f.gold * this.goldMult(m));
+          for (const m of this.members) {
+            m.gold += Math.round(f.gold * this.goldMult(m));
+            if (this.lootRng() < RUNCFG.loot.chest) this.giveLoot(m, 0);
+          }
           continue;
         }
         if (f.t === "kill") {
           for (const m of who) this.onKill(m, f, who.length);
+          this.lootKill(f);
         } else if (f.t === "hit") {
           for (const m of who) this.onHit(m, f.move);
         } else if (f.t === "hurt") {
@@ -19297,10 +19580,13 @@ void main(){
     onKill(m, f, share) {
       const R3 = RUNCFG, k = f.kind;
       m.kills++;
-      m.gold += Math.max(1, Math.round((R3.gold.kill[k] || 1) * this.goldMult(m) / share));
+      let gk = Math.max(1, Math.round((R3.gold.kill[k] || 1) * this.goldMult(m) / share));
+      if (this.hasTrait(m, "gambler")) gk = this.lootRng && this.lootRng() < 0.5 ? 0 : gk * 2;
+      m.gold += gk;
       this.giveXp(m, Math.max(1, Math.round((R3.xp.kill[k] || 1) / share)));
     }
     giveXp(m, n) {
+      n = Math.max(1, Math.round(n * (m.build && m.build.d && m.build.d.xpF || 1)));
       m.xpGain += n;
       if (!m.p) return;
       const up2 = addXp(m.p, n);
@@ -19400,7 +19686,14 @@ void main(){
             m.p.best = Math.max(m.p.best, this.wave);
             m.p.bestRank = Math.max(m.p.bestRank || 0, m.peak || 0);
           }
-          m.result = { kind: "left", wave: this.wave, gold: g, kills: m.kills, xp: m.xpGain, levels: m.levelUps, uses: m.uses, hireXp: m.hireXp };
+          const loot = m.loot || [];
+          let sold = 0;
+          if (m.p) for (const it of loot) {
+            const r = addItem(m.p, it);
+            if (r !== "bag") sold += r;
+          }
+          m.result = { kind: "left", wave: this.wave, gold: g, kills: m.kills, xp: m.xpGain, levels: m.levelUps, uses: m.uses, hireXp: m.hireXp, loot: loot.slice(), sold };
+          m.loot = [];
           m.acked = false;
         }
         this.phase = "left";
@@ -19419,8 +19712,9 @@ void main(){
           m.p.best = Math.max(m.p.best, this.wave - 1);
           m.p.bestRank = Math.max(m.p.bestRank || 0, m.peak || 0);
         }
-        m.result = { kind: "dead", wave: this.wave, lost: m.gold, kills: m.kills, xp: m.xpGain, levels: m.levelUps, uses: m.uses, hireXp: m.hireXp };
+        m.result = { kind: "dead", wave: this.wave, lost: m.gold, lostItems: (m.loot || []).length, kills: m.kills, xp: m.xpGain, levels: m.levelUps, uses: m.uses, hireXp: m.hireXp };
         m.gold = 0;
+        m.loot = [];
         m.acked = false;
       }
     }
@@ -19438,13 +19732,14 @@ void main(){
   function applyRemoteResult(p, r) {
     if (!r || r.kind === "wait" || r.kind !== "left" && r.kind !== "dead") return { levels: 0 };
     const n = (v2, hi) => Math.max(0, Math.min(hi, Math.floor(+v2) || 0)), wave = n(r.wave, 500);
-    r = { kind: r.kind, wave, xp: n(r.xp, 400 + 120 * wave), gold: n(r.gold, 60 + 60 * wave), hireXp: n(r.hireXp, 20 * wave + 20), uses: Object.fromEntries(["heavy", "throw", "slam", "strike", "light", "counter", "dash", "jump", "hurt"].map((k) => [k, n(r.uses && r.uses[k], 1500)])) };
+    r = { loot: r.loot, kind: r.kind, wave, xp: n(r.xp, 400 + 120 * wave), gold: n(r.gold, 60 + 60 * wave), hireXp: n(r.hireXp, 20 * wave + 20), uses: Object.fromEntries(["heavy", "throw", "slam", "strike", "light", "counter", "dash", "jump", "hurt"].map((k) => [k, n(r.uses && r.uses[k], 1500)])) };
     let up2 = addXp(p, r.xp || 0);
     for (const k in r.uses || {}) for (let i15 = 0; i15 < r.uses[k]; i15++) trainFromUse(p, k);
     for (const h of p.hirelings) for (let i15 = 0; i15 < (r.hireXp || 0); i15++) hirelingXp(h, 1);
     if (r.kind === "left") {
       p.gold += r.gold;
       p.best = Math.max(p.best, r.wave);
+      for (const it of (Array.isArray(r.loot) ? r.loot : []).slice(0, 6 + Math.ceil(wave / 2)).map(cleanItem).filter(Boolean)) addItem(p, it);
     } else p.best = Math.max(p.best, r.wave - 1);
     return { levels: up2 };
   }
@@ -20272,15 +20567,23 @@ void main(){
       const slot = (id, label, name, sub) => '<button class="slot' + (swap === id ? " on" : "") + '" data-a="swap:' + id + '"><small>' + label + "</small><b>" + esc(name) + '</b><span class="d">' + esc(sub) + "</span></button>";
       const list = (rows) => '<div class="swaplist"><small>SWAP FOR (owned)</small>' + rows.join("") + "</div>";
       const opt = (a, name, sub, on2) => '<button class="sopt" data-a="' + a + '"' + (on2 ? " disabled" : "") + "><span>" + esc(name) + '</span><span class="d">' + (on2 ? "equipped" : esc(sub)) + "</span></button>";
-      let eq = slot("weapon", "WEAPON", CFG.weapons[p.weapon].label, (wc.twoHanded ? "two-handed" : "one-handed") + " \xB7 dmg " + wc.dmg + " \xB7 reach " + wc.reach);
+      const eqOn = equippedItems(p), live1 = (s1) => eqOn.find((it) => it.iid === p.eqi[s1]) || null, inm = (it) => '<span style="color:' + rarityOf(it.rarity).col + '">' + esc(itemName(it)) + "</span>";
+      const islot = (id, label, it, plain, sub) => '<button class="slot' + (swap === id ? " on" : "") + '" data-a="swap:' + id + '"><small>' + label + "</small><b>" + (it ? inm(it) : esc(plain)) + '</b><span class="d">' + esc(it ? itemLines(it).join(" \xB7 ") : sub) + "</span></button>";
+      const iopts = (kind) => p.items.filter((it) => it.slot === kind).map((it) => '<button class="sopt" data-a="iequip:' + it.iid + '"' + (eqOn.includes(it) ? " disabled" : "") + "><span>" + inm(it) + '</span><span class="d">' + (eqOn.includes(it) ? "equipped" : esc(itemLines(it).join(" \xB7 "))) + "</span></button>");
+      let eq = live1("weapon") ? islot("weapon", "WEAPON", live1("weapon"), "", "") : slot("weapon", "WEAPON", CFG.weapons[p.weapon].label, (wc.twoHanded ? "two-handed" : "one-handed") + " \xB7 dmg " + wc.dmg + " \xB7 reach " + wc.reach);
       if (swap === "weapon") eq += list(p.owned.weapons.map((k) => {
         const c = CFG.weaponClasses[CFG.weapons[k].cls];
-        return opt("equip:weapon:" + k, CFG.weapons[k].label, (c.twoHanded ? "2H" : "1H") + " \xB7 dmg " + c.dmg + (c.twoHanded && p.shield ? " \xB7 shield stowed" : ""), p.weapon === k);
-      }));
-      eq += slot("armor", "ARMOR", ar2.label, Math.round(ar2.pct * 100) + "% off hits \xB7 durability " + ar2.dur);
-      if (swap === "armor") eq += list(p.owned.armor.map((k) => opt("equip:armor:" + k, CFG.tiers[k].label, Math.round(CFG.tiers[k].pct * 100) + "% off", p.armor === k)));
-      eq += slot("shield", "SHIELD", sh2 ? sh2.n : "None", sh2 ? wc.twoHanded ? "stowed: two-handed weapon" : (sh2.heavy ? "blocks heavies" : "blocks normal hits") + " \xB7 no parry" : "block key blocks and parries");
-      if (swap === "shield") eq += list([opt("equip:shield:none", "None", "block and parry", !p.shield)].concat(p.owned.shields.map((k) => opt("equip:shield:" + k, SHIELDS[k].n, SHIELDS[k].heavy ? "blocks heavies" : "light", p.shield === k))));
+        return opt("equip:weapon:" + k, CFG.weapons[k].label, (c.twoHanded ? "2H" : "1H") + " \xB7 dmg " + c.dmg + (c.twoHanded && p.shield ? " \xB7 shield stowed" : ""), p.weapon === k && !live1("weapon"));
+      }).concat(iopts("weapon")));
+      eq += live1("armor") ? islot("armor", "ARMOR", live1("armor"), "", "") : slot("armor", "ARMOR", ar2.label, Math.round(ar2.pct * 100) + "% off hits \xB7 durability " + ar2.dur);
+      if (swap === "armor") eq += list(p.owned.armor.map((k) => opt("equip:armor:" + k, CFG.tiers[k].label, Math.round(CFG.tiers[k].pct * 100) + "% off", p.armor === k && !live1("armor"))).concat(iopts("armor")));
+      eq += live1("shield") ? islot("shield", "SHIELD", live1("shield"), "", "") : slot("shield", "SHIELD", sh2 ? sh2.n : "None", sh2 ? wc.twoHanded ? "stowed: two-handed weapon" : (sh2.heavy ? "blocks heavies" : "blocks normal hits") + " \xB7 no parry" : "block key blocks and parries");
+      if (swap === "shield") eq += list([opt("equip:shield:none", "None", "block and parry", !p.shield)].concat(p.owned.shields.map((k) => opt("equip:shield:" + k, SHIELDS[k].n, SHIELDS[k].heavy ? "blocks heavies" : "light", p.shield === k && !live1("shield")))).concat(iopts("shield")));
+      for (const sl2 of ["acc1", "acc2"]) {
+        const it = live1(sl2);
+        eq += islot(sl2, "ACCESSORY " + sl2.slice(3), it, "None", p.items.some((x) => x.slot === "acc") ? "click to choose" : "found in chests and on elites and bosses");
+        if (swap === sl2) eq += list(['<button class="sopt" data-a="iun:' + sl2 + '"' + (it ? "" : " disabled") + '><span>None</span><span class="d">' + (it ? "take off" : "empty") + "</span></button>"].concat(p.items.filter((x) => x.slot === "acc").map((x) => '<button class="sopt" data-a="iequip:' + x.iid + ":" + sl2 + '"' + (p.eqi[sl2] === x.iid ? " disabled" : "") + "><span>" + inm(x) + '</span><span class="d">' + (p.eqi[sl2] === x.iid ? "equipped" : esc(itemLines(x).join(" \xB7 "))) + "</span></button>")));
+      }
       for (const sl2 of [0, 1]) {
         const k = p.actives[sl2];
         eq += slot("act" + sl2, "ACTIVE SKILL (" + (sl2 ? "R" : "E") + ")", k ? ACTIVES[k].n : "None", k ? "cooldown skill" : p.owned.actives.length ? "click to choose" : "learn active skills at the Trainer");
@@ -20290,7 +20593,21 @@ void main(){
       if (swap === "skill") eq += list(p.owned.skills.length ? p.owned.skills.map((k) => '<button class="sopt" data-a="skill:' + k + '"><span>' + esc(SKILLS[k].n) + '</span><span class="d">' + (p.skills.includes(k) ? "on: click to take off" : "off: click to equip") + "</span></button>") : ['<span class="d">No skills learned yet.</span>']);
       const attrs = ATTRS.map((a) => '<div class="arow2"><b>' + ATTR_INFO[a].n + '</b><span class="d">' + esc(ATTR_INFO[a].d.split(".")[0]) + "</span><span>" + attr(p, a) + (p.grown[a] || 0 ? " <small>(+" + p.grown[a] + ")</small>" : "") + '</span><button class="rb" data-a="spend:' + a + '"' + (p.points > 0 ? "" : " disabled") + ' aria-label="Raise ' + ATTR_INFO[a].n + '">+</button></div>').join("");
       const chainN = d.chainSlots, nu2 = nextChainUnlock(p), chain = Array.from({ length: chainN }, (_, i15) => (p.styles.chain || [])[i15] || null).map((id) => !id ? '<span class="chip lock">(empty)</span>' : '<span class="chip">' + esc((env2.styles().find((x) => x.id === id) || { name: id || "(empty)" }).name) + "</span>").join("") + (p.level < CHAIN_FREE_AT ? '<span class="chip lock">Lv ' + CHAIN_FREE_AT + "</span>" : "") + CHAIN_UNLOCKS.slice(p.upgrades.chain || 0).map((u) => '<span class="chip lock">Lv ' + u.level + "</span>").join("");
-      return head("Character", '<div class="gold">' + p.gold + ' G</div><span class="d" style="margin-left:8px">Tab to close</span>') + '<div class="sheet"><div class="scol"><div class="who"><div class="face">' + portraitImg(myModel(), "face", 84, "Your face") + '</div><div><div class="nm">' + esc(p.name) + '</div><div class="lv">Level ' + p.level + '</div><div class="d">XP ' + p.xp + " / " + need + "</div>" + bar(p.xp, need, "xp") + "</div></div>" + (p.points > 0 ? '<div class="lvup">Level up: ' + p.points + " point" + (p.points > 1 ? "s" : "") + " to spend</div>" : '<div class="d">No points to spend. One per level.</div>') + attrs + '</div><div class="scol"><div class="sec">Equipped <small>(click an item to swap it)</small></div><div class="eqgrid"><div class="eqcol">' + eq + '</div><div class="model"><div class="mbox">' + portraitImg(p.model || myModel(), "full", 130, "Your profile model") + '</div><div class="d" style="text-align:center">Profile model: what others see in the Book of Swords' + (p.model ? "" : " (not set: shows your current look)") + '</div><button class="rb go" data-a="model">Set profile model to my current look</button></div></div></div><div class="scol"><div class="sec">Stats</div><div class="kv"><span>Max HP</span><b>' + d.maxHp + "</b><span>Stamina</span><b>" + d.staminaMax + "</b><span>Damage</span><b>x" + d.dmgMult.toFixed(2) + "</b><span>Move speed</span><b>x" + d.spdMult.toFixed(2) + "</b><span>Stamina regen</span><b>x" + d.regenMult.toFixed(2) + "</b><span>Armor</span><b>" + Math.round(ar2.pct * 100) + "%</b><span>Hirelings</span><b>" + p.hirelings.length + " / " + d.hireCap + '</b></div><div class="sec">Combo chain <small>' + chainN + ' / 5 slots</small></div><div class="chips">' + chain + '</div><div class="sec">Record</div><div class="kv"><span>Runs</span><b>' + (p.runs || 0) + "</b><span>Best wave</span><b>" + (p.best || 0) + "</b><span>Best style rank</span><b>" + RUNCFG.rank.names[p.bestRank || 0] + "</b></div></div></div>" + msg();
+      return head("Character", '<div class="gold">' + p.gold + ' G</div><span class="d" style="margin-left:8px">Tab to close</span>') + '<div class="sheet"><div class="scol"><div class="who"><div class="face">' + portraitImg(myModel(), "face", 84, "Your face") + '</div><div><div class="nm">' + esc(p.name) + '</div><div class="lv">Level ' + p.level + '</div><div class="d">XP ' + p.xp + " / " + need + "</div>" + bar(p.xp, need, "xp") + "</div></div>" + (p.points > 0 ? '<div class="lvup">Level up: ' + p.points + " point" + (p.points > 1 ? "s" : "") + " to spend</div>" : '<div class="d">No points to spend. One per level.</div>') + attrs + '</div><div class="scol"><div class="sec">Equipped <small>(click an item to swap it)</small></div><div class="eqgrid"><div class="eqcol">' + eq + '</div><div class="model"><div class="mbox">' + portraitImg(p.model || myModel(), "full", 130, "Your profile model") + '</div><div class="d" style="text-align:center">Profile model: what others see in the Book of Swords' + (p.model ? "" : " (not set: shows your current look)") + '</div><button class="rb go" data-a="model">Set profile model to my current look</button></div></div></div><div class="scol"><div class="sec">Stats</div><div class="kv"><span>Max HP</span><b>' + d.maxHp + "</b><span>Stamina</span><b>" + d.staminaMax + "</b><span>Damage</span><b>x" + d.dmgMult.toFixed(2) + "</b><span>Move speed</span><b>x" + d.spdMult.toFixed(2) + "</b><span>Stamina regen</span><b>x" + d.regenMult.toFixed(2) + "</b><span>Armor</span><b>" + Math.round(Math.min(0.85, ar2.pct + d.armorAdd) * 100) + "%</b>" + (d.goldF > 1 ? "<span>Gold found</span><b>+" + Math.round((d.goldF - 1) * 100) + "%</b>" : "") + (d.xpF > 1 ? "<span>XP gained</span><b>+" + Math.round((d.xpF - 1) * 100) + "%</b>" : "") + "<span>Hirelings</span><b>" + p.hirelings.length + " / " + d.hireCap + '</b></div><div class="sec">Bag <small>' + p.items.length + " / " + RUNCFG.bag + '</small></div><button class="rb go" data-a="bag">Open bag (B)</button><div class="sec">Combo chain <small>' + chainN + ' / 5 slots</small></div><div class="chips">' + chain + '</div><div class="sec">Record</div><div class="kv"><span>Runs</span><b>' + (p.runs || 0) + "</b><span>Best wave</span><b>" + (p.best || 0) + "</b><span>Best style rank</span><b>" + RUNCFG.rank.names[p.bestRank || 0] + "</b></div></div></div>" + msg();
+    }
+    let bagSort = "new";
+    function bagPanel() {
+      const p = profile, eqOn = equippedItems(p), ri2 = (it) => RARITY.findIndex((r) => r.k === it.rarity);
+      const list = p.items.slice();
+      if (bagSort === "rare") list.sort((a, b) => ri2(b) - ri2(a) || b.ilvl - a.ilvl);
+      else if (bagSort === "slot") list.sort((a, b) => a.slot.localeCompare(b.slot) || ri2(b) - ri2(a));
+      else list.reverse();
+      const kind = { weapon: "Weapon", armor: "Armor", shield: "Shield", acc: "Accessory" };
+      const rows = list.map((it) => {
+        const on2 = eqOn.includes(it) || p.eqi.acc1 === it.iid || p.eqi.acc2 === it.iid, R1 = rarityOf(it.rarity);
+        return '<div class="srow"><span><b style="color:' + R1.col + '">' + esc(itemName(it)) + "</b><br><small>" + R1.n + " " + kind[it.slot] + " \xB7 found at wave " + it.ilvl + '</small></span><span class="d">' + itemLines(it).map(esc).join("<br>") + '</span><span style="display:flex;gap:4px">' + (on2 ? '<button class="rb" data-a="iunq:' + it.iid + '">Take off</button>' : '<button class="rb" data-a="iequip:' + it.iid + '">Equip</button>') + '<button class="rb" data-a="isell:' + it.iid + '">Sell ' + sellValue(it) + " G</button></span></div>";
+      }).join("");
+      return head("Bag", '<div class="gold">' + p.gold + " G</div>") + '<div class="sum">' + p.items.length + " / " + RUNCFG.bag + ' items. Drops come from chests and from elites and bosses; each player gets their own. Leave a run to keep what you found: dying loses it, like the gold. A full bag sells new finds on the spot.</div><div class="btnrow">Sort: ' + ["new", "rare", "slot"].map((k) => '<button class="rb"' + (bagSort === k ? " disabled" : "") + ' data-a="bsort:' + k + '">' + { new: "Newest", rare: "Rarity", slot: "Slot" }[k] + "</button>").join(" ") + ' <button class="rb" data-a="sheet">Character (Tab)</button></div>' + (rows || '<p class="d">Empty. Go find something.</p>') + msg();
     }
     const book = { list: null, err: "", q: "", sel: null, prof: null, loading: false };
     function bookLoad() {
@@ -20350,9 +20667,9 @@ void main(){
     function resultPanel() {
       const r = run.result;
       if (!r) return "";
-      return '<div class="rhead"><span>' + (r.kind === "dead" ? "You fell" : "Back from the field") + '</span></div><div class="big">Wave ' + r.wave + '</div><div class="sum">Kills ' + r.kills + " \xB7 XP " + r.xp + (r.levels ? " \xB7 Levels +" + r.levels : "") + "</div>" + (r.kind === "dead" ? '<div class="big bad">Lost ' + r.lost + ' G</div><p class="d">Gold from this run is gone. Gear, levels, skills and hirelings are safe.</p>' : '<div class="big">+' + r.gold + " G</div>") + '<div class="btnrow"><button class="rb go" data-a="camp">' + (run.me.acked ? "Waiting for the others..." : "Return to camp") + "</button></div>";
+      return '<div class="rhead"><span>' + (r.kind === "dead" ? "You fell" : "Back from the field") + '</span></div><div class="big">Wave ' + r.wave + '</div><div class="sum">Kills ' + r.kills + " \xB7 XP " + r.xp + (r.levels ? " \xB7 Levels +" + r.levels : "") + "</div>" + (r.kind === "dead" ? '<div class="big bad">Lost ' + r.lost + " G" + (r.lostItems ? " and " + r.lostItems + " item" + (r.lostItems > 1 ? "s" : "") : "") + '</div><p class="d">Gold and items found this run are gone. Gear, levels, skills and hirelings are safe.</p>' : '<div class="big">+' + r.gold + " G</div>" + ((r.loot || []).length ? '<div class="sec">Found</div>' + r.loot.map((it) => '<div class="d"><b style="color:' + rarityOf(it.rarity).col + '">' + esc(itemName(it)) + "</b> \xB7 " + itemLines(it).map(esc).join(" \xB7 ") + "</div>").join("") + (r.sold ? '<p class="d">Bag full: sold the rest for ' + r.sold + " G.</p>" : "") : "")) + '<div class="btnrow"><button class="rb go" data-a="camp">' + (run.me.acked ? "Waiting for the others..." : "Return to camp") + "</button></div>";
     }
-    const PANELS = { stats: statsPanel, shop: shopPanel, style: stylePanel, hire: hirePanel, cart: cartPanel, vote: votePanel, result: resultPanel, equip: equipPanel, create: createPanel, sheet: sheetPanel, book: bookPanel };
+    const PANELS = { bag: bagPanel, stats: statsPanel, shop: shopPanel, style: stylePanel, hire: hirePanel, cart: cartPanel, vote: votePanel, result: resultPanel, equip: equipPanel, create: createPanel, sheet: sheetPanel, book: bookPanel };
     function render() {
       if (!ui.modal) {
         ov.innerHTML = "";
@@ -20479,6 +20796,32 @@ void main(){
         equipActive(profile, +x, y);
         swap = null;
         rebuild();
+      } else if (a === "iequip") {
+        const r = equipItem(profile, +x, y);
+        note = r.ok ? "" : r.why;
+        swap = null;
+        rebuild();
+      } else if (a === "iun") {
+        unequipSlot(profile, x);
+        swap = null;
+        rebuild();
+      } else if (a === "iunq") {
+        for (const s1 of SLOTS) if (profile.eqi[s1] === +x) unequipSlot(profile, s1);
+        rebuild();
+      } else if (a === "isell") {
+        const r = sellItem(profile, +x);
+        note = r.ok ? "Sold for " + r.gold + " G." : r.why;
+        rebuild();
+      } else if (a === "bsort") {
+        bagSort = x;
+      } else if (a === "bag") {
+        swap = null;
+        open("bag");
+        return;
+      } else if (a === "sheet") {
+        swap = null;
+        open("sheet");
+        return;
       } else if (a === "swap") {
         swap = swap === x ? null : x;
         render();
@@ -20614,12 +20957,16 @@ void main(){
     ui.key = (code, act) => {
       if (!ui.active) return false;
       if (ui.modal) {
-        if ((code === "Escape" || code === "Tab" && ui.modal === "sheet") && ui.modal !== "vote" && ui.modal !== "result" && ui.modal !== "create") close();
+        if ((code === "Escape" || code === "Tab" && ui.modal === "sheet" || code === "KeyB" && ui.modal === "bag") && ui.modal !== "vote" && ui.modal !== "result" && ui.modal !== "create") close();
         return true;
       }
       if (code === "Tab" && run.phase === "camp") {
         swap = null;
         open("sheet");
+        return true;
+      }
+      if (code === "KeyB" && run.phase === "camp") {
+        open("bag");
         return true;
       }
       if (act === "use" && run.phase === "camp") {
@@ -20810,7 +21157,7 @@ void main(){
         if (s) {
           txt(c, "T", 134, H - 20, "#ffe27a", 12);
           txt(c, s.name + ": " + s.hint, 152, H - 20, "#fff", 10);
-        } else txt(c, "W A S D walk \xB7 Sign + T \xB7 Tab character \xB7 The cart starts a run", W2 / 2, H - 20, "#cfe", 9, "center");
+        } else txt(c, "W A S D walk \xB7 Sign + T \xB7 Tab character \xB7 B bag \xB7 The cart starts a run", W2 / 2, H - 20, "#cfe", 9, "center");
       } else {
         const others = live.players.filter((q) => q !== p).map((q) => {
           const m = partyOf().find((x) => x.pid === q.pid);
@@ -31317,7 +31664,8 @@ void main(){
       actives: (Array.isArray(b.actives) ? b.actives : []).slice(0, 2).map((k) => ["charge", "secondwind", "whirlwind", "hook"].includes(k) ? k : null),
       shield: b.shield && ["buckler", "heater", "kite"].includes(b.shield) ? b.shield : null,
       skills: (Array.isArray(b.skills) ? b.skills : []).slice(0, 5).map((x) => str(x, 12)),
-      d: { dex: num(d.dex, 5, 99, 5), maxHp: num(d.maxHp, 1, 400, 30), staminaMax: num(d.staminaMax, 10, 500, 100), dmgMult: num(d.dmgMult, 0.1, 5, 1), spdMult: num(d.spdMult, 0.5, 2, 1), regenMult: num(d.regenMult, 0.5, 3, 1) },
+      d: { dex: num(d.dex, 5, 99, 5), maxHp: num(d.maxHp, 1, 400, 30), staminaMax: num(d.staminaMax, 10, 500, 100), dmgMult: num(d.dmgMult, 0.1, 5, 1), spdMult: num(d.spdMult, 0.5, 2, 1), regenMult: num(d.regenMult, 0.5, 3, 1), armorAdd: num(d.armorAdd, 0, 0.5, 0), goldF: num(d.goldF, 1, 3, 1), xpF: num(d.xpF, 1, 3, 1) },
+      traits: (Array.isArray(b.traits) ? b.traits : []).slice(0, 2).filter((k) => k in TRAITS),
       styles: { chain: (b.styles && Array.isArray(b.styles.chain) ? b.styles.chain : []).slice(0, 8).map((x) => str(x, 40)), roles: Object.fromEntries(["heavy", "dash", "counter", "jump"].map((k) => [k, b.styles && b.styles.roles && b.styles.roles[k] ? str(b.styles.roles[k], 40) : null])) },
       hirelings: (Array.isArray(b.hirelings) ? b.hirelings : []).slice(0, 3).map((h) => ({ hid: num(h.hid, 0, 1e6, 0), name: str(h.name, 16), tier: str(h.tier, 12), weapon: str(h.weapon, 20), hp: num(h.hp, 1, 200, 18), dmgMult: num(h.dmgMult, 0.1, 5, 1) }))
     };

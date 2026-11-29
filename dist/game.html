@@ -16093,7 +16093,8 @@ void main(){
         break;
       case "set": {
         const tp2 = sim.players[c.p | 0] || sim.player;
-        for (const k of ["weapon", "dex", "dmgOverride", "inv", "move", "kindMoves", "skills", "chainStyles", "armorPct", "dur", "durMax", "broken", "hp", "maxHp", "san", "chr", "dmgMult", "spdMult", "regenMult", "staminaMax", "stamina", "kindStyles", "juggle", "grace", "shield", "actives"]) if (k in c) tp2[k] = c[k];
+        for (const k of ["weapon", "dex", "dmgOverride", "inv", "move", "kindMoves", "skills", "chainStyles", "armorPct", "dur", "durMax", "broken", "hp", "maxHp", "san", "chr", "dmgMult", "spdMult", "regenMult", "staminaMax", "stamina", "kindStyles", "juggle", "grace", "shield", "actives", "traits"]) if (k in c) tp2[k] = c[k];
+        if ("traits" in c) tp2.dmUsed = false;
         break;
       }
       case "ally":
@@ -16717,7 +16718,13 @@ void main(){
           p.z = 0;
           p.vz = 0;
           p.air = false;
+          p.dj = false;
           this.burst(p.x, p.y, 4, "#8a7a6a", 50);
+        } else if (pr2.jump && !p.dj && !p.swing && p.traits && p.traits.doublejump) {
+          p.dj = true;
+          p.vz = J.vz * 0.85;
+          p.jumpT = 0;
+          this.burst(p.x, p.y - p.z, 6, "#dfe8ff", 70);
         }
       }
       if (pr2.jump && !p.air && !p.dash && !p.swing && !p.blocking && !p.grab) {
@@ -16741,8 +16748,9 @@ void main(){
         if (d.t >= D.dur) p.dash = null;
         return;
       }
-      if (pr2.dash && !p.swing && !p.air && p.stamina >= S.dashCost) {
-        p.stamina -= S.dashCost;
+      const dashCost = p.traits && p.traits.freedash ? 0 : S.dashCost;
+      if (pr2.dash && !p.swing && !p.air && p.stamina >= dashCost) {
+        p.stamina -= dashCost;
         p.stamRegenT = S.regenDelay;
         p.blocking = false;
         const dx2 = mag > 0.1 ? ix2 / mag : p.face, dy = mag > 0.1 ? iy / mag : 0;
@@ -16966,7 +16974,7 @@ void main(){
       const F = G3[g.phase];
       if (!g.hit && g.t >= F.hitAt) {
         g.hit = true;
-        const w = this.weaponInfo(), raw = Math.max(1, Math.floor(w.dmg * F.mult + 1e-9));
+        const w = this.weaponInfo(), raw = Math.max(1, Math.floor(w.dmg * F.mult * (g.phase === "throw" && p.traits && p.traits.throw3 ? 3 : 1) + 1e-9));
         this.text(p.x, p.y - 112, g.phase.toUpperCase(), "#ffd27a", 11);
         this.shake = Math.max(this.shake, 0.14);
         this.applyHit(e, raw, null, g.phase);
@@ -17015,7 +17023,7 @@ void main(){
         f.hit.push(o.id);
         o.stun = Math.max(o.stun || 0, 1);
         o.atk = null;
-        const raw = Math.max(1, Math.floor(this.weaponInfo().dmg * c.grab.throw.bowl + 1e-9));
+        const raw = Math.max(1, Math.floor(this.weaponInfo().dmg * c.grab.throw.bowl * (this.player && this.player.traits && this.player.traits.throw3 ? 3 : 1) + 1e-9));
         this.applyHit(o, raw, null, "bowl");
         this.text(o.x, o.y - 120, "STRIKE!", "#ffd27a", 10);
       }
@@ -17218,6 +17226,9 @@ void main(){
     applyHit(e, raw, swing, fin) {
       const c = this.cfg, p = this.player;
       if (p && p.protT > 0 && (swing || fin)) raw = raw * c.guardZone.boost;
+      const T = p && (swing || fin) && this.credit === p.pid ? p.traits : null;
+      if (T && T.bloodpact && p.hp > 0 && p.hp < p.maxHp * 0.3) raw = raw * 1.4;
+      if (T && T.juggler && (e.jug || e.z > 4)) raw = raw * 1.5;
       const otg = !!(e.down && e.stun > 0 && !e.jug && !e.fly && (swing || fin) && c.otg);
       if (otg) {
         raw = raw * c.otg.mult;
@@ -17319,6 +17330,10 @@ void main(){
     }
     kill(e, dramatic, swing) {
       const p = this.player;
+      if (p && p.traits && p.traits.leech && this.credit === p.pid && p.hp > 0) {
+        p.hp = Math.min(p.maxHp, p.hp + 2);
+        this.text(p.x, p.y - 108, "+2", "#7adf8a", 9);
+      }
       this.feed.push({ t: "kill", kind: e.kind || "soldier", tier: e.tier, x: e.x, y: e.y, pid: this.credit });
       if (this.feed.length > 300) this.feed.shift();
       e.state = "dying";
@@ -18070,6 +18085,18 @@ void main(){
         const r = this.takeHit(p, Math.floor(c.enemy.atkDmg * (e.dmgK || 1) * (heavy ? c.enemyHeavy.dmgMult : 1) + 1e-9));
         this.text(p.x, p.y - 96, "-" + r.dmg, "#ff7a6a", 10);
         this.feed.push({ t: "hurt", dmg: r.dmg, pid: p.pid });
+        if (p.hp <= 0 && p.traits && p.traits.deadman && !p.dmUsed) {
+          p.dmUsed = true;
+          p.hp = 1;
+          this.text(p.x, p.y - 122, "DEATH DENIED", "#d8c8ff", 11);
+          this.burst(p.x, p.y - 50, 14, "#d8c8ff", 130);
+        }
+        if (p.traits && p.traits.thorns && e.state === "alive" && e.hp > 0 && this.enemies.includes(e)) {
+          const keep = this.credit;
+          this.credit = p.pid;
+          this.applyHit(e, 3, null);
+          this.credit = keep;
+        }
         if (r.broke) {
           this.say("break", "Your armor broke.");
           this.text(p.x, p.y - 110, "ARMOR BROKEN", "#ff9a6a", 9);

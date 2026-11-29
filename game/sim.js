@@ -140,7 +140,7 @@ export function applyCmd(sim, c) {
     case 'heal': sim.healAll(); break;
     case 'repair': sim.repairAll(); break;
     case 'resetp': sim.resetPlayer(); sim.say('info', 'Player reset.'); break;
-    case 'set': { const tp = sim.players[c.p | 0] || sim.player; for (const k of ['weapon', 'dex', 'dmgOverride', 'inv', 'move', 'kindMoves', 'skills', 'chainStyles', 'armorPct', 'dur', 'durMax', 'broken', 'hp', 'maxHp', 'san', 'chr', 'dmgMult', 'spdMult', 'regenMult', 'staminaMax', 'stamina', 'kindStyles', 'juggle', 'grace', 'shield', 'actives']) if (k in c) tp[k] = c[k]; break; }
+    case 'set': { const tp = sim.players[c.p | 0] || sim.player; for (const k of ['weapon', 'dex', 'dmgOverride', 'inv', 'move', 'kindMoves', 'skills', 'chainStyles', 'armorPct', 'dur', 'durMax', 'broken', 'hp', 'maxHp', 'san', 'chr', 'dmgMult', 'spdMult', 'regenMult', 'staminaMax', 'stamina', 'kindStyles', 'juggle', 'grace', 'shield', 'actives', 'traits']) if (k in c) tp[k] = c[k]; if ('traits' in c) tp.dmUsed = false; break; }
     case 'ally': sim.spawnAlly(c.o); break;
     case 'mode': sim.mode = c.mode; break;
     case 'cfg': { const d = JSON.parse(JSON.stringify(c.cfg)); for (const k in d) sim.cfg[k] = d[k]; break; }
@@ -444,7 +444,8 @@ export class Sim {
     if ((pr.s1 || pr.s2) && this.useActive(pr.s1 ? 0 : 1)) return;
     if (p.air) {                                                      // airborne: gravity, full steering, no dash, block or grab
       const J = c.jump; p.jumpT += dt; p.vz -= J.grav * dt; p.z += p.vz * dt;
-      if (p.z <= 0) { p.z = 0; p.vz = 0; p.air = false; this.burst(p.x, p.y, 4, '#8a7a6a', 50); }
+      if (p.z <= 0) { p.z = 0; p.vz = 0; p.air = false; p.dj = false; this.burst(p.x, p.y, 4, '#8a7a6a', 50); }
+      else if (pr.jump && !p.dj && !p.swing && p.traits && p.traits.doublejump) { p.dj = true; p.vz = J.vz * 0.85; p.jumpT = 0; this.burst(p.x, p.y - p.z, 6, '#dfe8ff', 70); }   // Cricket's Garter
     }
     if (pr.jump && !p.air && !p.dash && !p.swing && !p.blocking && !p.grab) { p.air = true; p.vz = c.jump.vz; p.z = 0.01; p.jumpT = 0; }
     if (p.dash) {                                                     // mid-dash: carried along; a click turns it into the dash attack
@@ -454,8 +455,9 @@ export class Sim {
       if (d.t >= D.dur) p.dash = null;
       return;
     }
-    if (pr.dash && !p.swing && !p.air && p.stamina >= S.dashCost) {
-      p.stamina -= S.dashCost; p.stamRegenT = S.regenDelay; p.blocking = false;
+    const dashCost = p.traits && p.traits.freedash ? 0 : S.dashCost;                   // Wind Anklet
+    if (pr.dash && !p.swing && !p.air && p.stamina >= dashCost) {
+      p.stamina -= dashCost; p.stamRegenT = S.regenDelay; p.blocking = false;
       const dx = mag > 0.1 ? ix / mag : p.face, dy = mag > 0.1 ? iy / mag : 0;
       p.dash = { t: 0, dx, dy }; p.dashT = 0; p.moving = true; return;
     }
@@ -558,7 +560,7 @@ export class Sim {
     }
     const F = G[g.phase];
     if (!g.hit && g.t >= F.hitAt) {
-      g.hit = true; const w = this.weaponInfo(), raw = Math.max(1, Math.floor(w.dmg * F.mult + 1e-9));
+      g.hit = true; const w = this.weaponInfo(), raw = Math.max(1, Math.floor(w.dmg * F.mult * (g.phase === 'throw' && p.traits && p.traits.throw3 ? 3 : 1) + 1e-9));   // Ogre's Knuckle
       this.text(p.x, p.y - 112, g.phase.toUpperCase(), '#ffd27a', 11); this.shake = Math.max(this.shake, 0.14);
       this.applyHit(e, raw, null, g.phase);
       if (e.state !== 'alive') { e.held = false; p.grab = null; p.cooldown = F.after; return; }
@@ -582,7 +584,7 @@ export class Sim {
     for (const o of this.enemies) {
       if (o === e || o.state !== 'alive' || o.held || f.hit.includes(o.id) || Math.abs(o.y - e.y) > c.laneTol || Math.abs(o.x - e.x) > 18) continue;
       f.hit.push(o.id); o.stun = Math.max(o.stun || 0, 1.0); o.atk = null;
-      const raw = Math.max(1, Math.floor(this.weaponInfo().dmg * c.grab.throw.bowl + 1e-9));
+      const raw = Math.max(1, Math.floor(this.weaponInfo().dmg * c.grab.throw.bowl * (this.player && this.player.traits && this.player.traits.throw3 ? 3 : 1) + 1e-9));
       this.applyHit(o, raw, null, 'bowl'); this.text(o.x, o.y - 120, 'STRIKE!', '#ffd27a', 10);
     }
     if ((e.z <= 0 && f.vz < 0) || (!f.fr && Math.abs(f.vx) < 6)) { e.z = 0; e.fly = null; e.stun = c.grab.slam.downed; e.down = true; this.burst(e.x, e.y, 8, '#8a7a6a', 80); this.shake = Math.max(this.shake, 0.1); }
@@ -698,6 +700,9 @@ export class Sim {
   applyHit(e, raw, swing, fin) {
     const c = this.cfg, p = this.player;   // fin: a grab finisher; armor percent ignored, durability still wears, no crit or wound rules
     if (p && p.protT > 0 && (swing || fin)) raw = raw * c.guardZone.boost;          // fresh from guarding a friend: blows land harder
+    const T = p && (swing || fin) && this.credit === p.pid ? p.traits : null;       // accessory traits of the player who struck
+    if (T && T.bloodpact && p.hp > 0 && p.hp < p.maxHp * 0.3) raw = raw * 1.4;    // Blood Pact Locket
+    if (T && T.juggler && (e.jug || e.z > 4)) raw = raw * 1.5;                     // Juggler's Bell
     const otg = !!(e.down && e.stun > 0 && !e.jug && !e.fly && (swing || fin) && c.otg);   // down attack: hitting an enemy lying on the ground
     if (otg) { raw = raw * c.otg.mult; e.stun = Math.min(e.stun, c.otg.wake); this.text(e.x, e.y - 132, 'DOWN HIT', '#ffd27a', 8); }
     if (swing || fin) { this.feed.push({ t: 'hit', move: fin || swing.kind || 'light', pid: this.credit }); if (this.feed.length > 300) this.feed.shift(); }
@@ -760,6 +765,7 @@ export class Sim {
 
   kill(e, dramatic, swing) {
     const p = this.player;
+    if (p && p.traits && p.traits.leech && this.credit === p.pid && p.hp > 0) { p.hp = Math.min(p.maxHp, p.hp + 2); this.text(p.x, p.y - 108, '+2', '#7adf8a', 9); }   // Leech Tooth
     this.feed.push({ t: 'kill', kind: e.kind || 'soldier', tier: e.tier, x: e.x, y: e.y, pid: this.credit }); if (this.feed.length > 300) this.feed.shift();
     e.state = 'dying'; e.deathT = 0; e.dramatic = dramatic; e.wounded = 0; e.atk = null; e.flee = false; if (e.jug) { e.vz = e.jug.vz; e.jug = null; }
     if (e.kind === 'tank' || e.kind === 'elite' || e.boss) this.leaderFell(e);
@@ -1136,6 +1142,8 @@ export class Sim {
     if (!p.inv) {
       const r = this.takeHit(p, Math.floor(c.enemy.atkDmg * (e.dmgK || 1) * (heavy ? c.enemyHeavy.dmgMult : 1) + 1e-9));
       this.text(p.x, p.y - 96, '-' + r.dmg, '#ff7a6a', 10); this.feed.push({ t: 'hurt', dmg: r.dmg, pid: p.pid });
+      if (p.hp <= 0 && p.traits && p.traits.deadman && !p.dmUsed) { p.dmUsed = true; p.hp = 1; this.text(p.x, p.y - 122, 'DEATH DENIED', '#d8c8ff', 11); this.burst(p.x, p.y - 50, 14, '#d8c8ff', 130); }   // Dead Man's Ring
+      if (p.traits && p.traits.thorns && e.state === 'alive' && e.hp > 0 && this.enemies.includes(e)) { const keep = this.credit; this.credit = p.pid; this.applyHit(e, 3, null); this.credit = keep; }   // Hedgehog Brooch
       if (r.broke) { this.say('break', 'Your armor broke.'); this.text(p.x, p.y - 110, 'ARMOR BROKEN', '#ff9a6a', 9); }
       if (p.hp <= 0) { if (this.mode === 'battle' || this.mode === 'run') p.hp = 0; else { this.say('info', 'Player downed; restored.'); p.hp = p.maxHp; } }
     } else this.text(p.x, p.y - 96, 'HIT', '#9fd0ff', 10);

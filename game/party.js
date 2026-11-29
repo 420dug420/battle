@@ -4,6 +4,7 @@
    The relay (server/party-room.js) only passes messages. Peer ids are the players' ids in the sim.
    ============================================================ */
 import { Run, buildOf, applyRemoteResult, RUNCFG } from './run.js';
+import { TRAITS } from './items.js';
 import { applyCmd } from './sim.js';
 
 const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100;
@@ -129,7 +130,8 @@ function clean(b) {
   const d = b.d || {};
   return { name: str(b.name, 16) || 'Player', look: b.look && typeof b.look === 'object' ? { head: str(b.look.head, 20), body: str(b.look.body, 20), liv: str(b.look.liv, 20), metal: str(b.look.metal, 20) } : null, level: num(b.level, 1, 99, 1),
     weapon: str(b.weapon, 20), armor: str(b.armor, 20), actives: (Array.isArray(b.actives) ? b.actives : []).slice(0, 2).map(k => ['charge', 'secondwind', 'whirlwind', 'hook'].includes(k) ? k : null), shield: b.shield && ['buckler', 'heater', 'kite'].includes(b.shield) ? b.shield : null, skills: (Array.isArray(b.skills) ? b.skills : []).slice(0, 5).map(x => str(x, 12)),
-    d: { dex: num(d.dex, 5, 99, 5), maxHp: num(d.maxHp, 1, 400, 30), staminaMax: num(d.staminaMax, 10, 500, 100), dmgMult: num(d.dmgMult, 0.1, 5, 1), spdMult: num(d.spdMult, 0.5, 2, 1), regenMult: num(d.regenMult, 0.5, 3, 1) },
+    d: { dex: num(d.dex, 5, 99, 5), maxHp: num(d.maxHp, 1, 400, 30), staminaMax: num(d.staminaMax, 10, 500, 100), dmgMult: num(d.dmgMult, 0.1, 5, 1), spdMult: num(d.spdMult, 0.5, 2, 1), regenMult: num(d.regenMult, 0.5, 3, 1), armorAdd: num(d.armorAdd, 0, 0.5, 0), goldF: num(d.goldF, 1, 3, 1), xpF: num(d.xpF, 1, 3, 1) },
+    traits: (Array.isArray(b.traits) ? b.traits : []).slice(0, 2).filter(k => k in TRAITS),
     styles: { chain: (b.styles && Array.isArray(b.styles.chain) ? b.styles.chain : []).slice(0, 8).map(x => str(x, 40)), roles: Object.fromEntries(['heavy', 'dash', 'counter', 'jump'].map(k => [k, b.styles && b.styles.roles && b.styles.roles[k] ? str(b.styles.roles[k], 40) : null])) },
     hirelings: (Array.isArray(b.hirelings) ? b.hirelings : []).slice(0, 3).map(h => ({ hid: num(h.hid, 0, 1e6, 0), name: str(h.name, 16), tier: str(h.tier, 12), weapon: str(h.weapon, 20), hp: num(h.hp, 1, 200, 18), dmgMult: num(h.dmgMult, 0.1, 5, 1) })) };
 }

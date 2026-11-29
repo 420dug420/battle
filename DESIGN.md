@@ -59,3 +59,11 @@ Every new pose or motion ships with its Animator setup (see CLAUDE.md).
 - **Progression**: gold and gear come too fast. Fix with a steeper curve (higher prices and less gold), not a new system. Target about 25 hours to level 20.
 - **After the dungeon**: itemization and loot.
 - 4 new 1H attacks added to the library as selectable styles (no role): Harvest Moon (knock up), Crescent Sweep, Falcon Dive, Wolf Fang.
+
+## Itemization v1 (built 2026-11-29)
+- Rolled gear: weapon, armor and shield items roll a base, a rarity (Common, Magic, Rare, Epic, Legendary: 0/1/2/3/3 bonus stats, legendary x1.5 and a name) and random stats (damage, HP, stamina, speed, regen, armor, gold found, XP). Stats grow a little with the wave it dropped at.
+- Mail and heater drop from wave 5, plate and kite from wave 10, so luck can't skip the Smith.
+- Two accessory slots. Each accessory has one trait: Cricket's Garter (double jump), Ogre's Knuckle (throws x3), Leech Tooth (+2 HP per kill), Hedgehog Brooch (3 thorns damage), Dead Man's Ring (survive one killing blow per run), Blood Pact Locket (+40% dmg under 30% HP), Juggler's Bell (+50% vs airborne), Wind Anklet (free dashes), Gambler's Die (kill gold x0 or x2), Magpie Feather (better rarity odds).
+- Drops: every chest gives each player an item; tank 6%, elite 30%, knight 60%, general 100% per player (bosses roll luckier). Per player, auto-collected.
+- Choice made without asking: run loot works like run gold. Leaving keeps it, dying loses it.
+- Bag holds 30; a find into a full bag sells on the spot. Sell from the bag (B, or the button on the Tab sheet).

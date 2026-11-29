@@ -5,6 +5,7 @@
    Every number marked PLACEHOLDER is a tuning guess, not design.
    ============================================================ */
 import { CFG, applyCmd, hash32, makeRng } from './sim.js';
+import { rollItem, cleanItem, sumItems, sellValue, itemName, rarityOf, slotKind, SLOTS, SIM_TRAITS } from './items.js';
 
 export const ATTRS = ['str', 'dex', 'agi', 'int', 'con', 'wis', 'ldr', 'chr', 'san'];
 // What each attribute does right now. STR to LDR are first guesses; INT and WIS are kept for magic; SAN is still the old placeholder.
@@ -31,6 +32,8 @@ export const RUNCFG = {
   waveHp: 0.06, between: 2.5, spawnGap: 0.45, maxAlive: 8, maxAlivePerWave: 1, healBetween: 0.25,
   use: { threshold: 60, cap: 5 },                      // each 60 uses of an attribute's kind of action grows it by 1, up to +5 (the hybrid growth)
   rank: { names: ['D', 'C', 'B', 'A', 'S'], at: [0, 20, 40, 65, 90], gain: 4, repeat: -6, decay: 6, idle: 3, goldMult: 0.1, dmgBonus: 0.05 },
+  bag: 30,                                             // items carried; a drop into a full bag is sold at once
+  loot: { chest: 1, kill: { tank: 0.06, elite: 0.3, knight: 0.6, general: 1 }, bossLuck: 0.5, magpie: 0.35 },   // drop chance per player; bosses roll luckier
   hire: { fee: { leather: 40, mail: 100, plate: 240 }, hp: { leather: 18, mail: 24, plate: 32 }, xpPerLevel: 5, levelBonus: 0.1 },
 };
 
@@ -40,6 +43,7 @@ export function newProfile(name) {
     v: 1, created: false, look: null, model: null, bestRank: 0, firstSeen: 0, name: name || 'Baron', gold: RUNCFG.startGold, xp: 0, level: 1, points: 0,
     attrs: Object.fromEntries(ATTRS.map(a => [a, RUNCFG.base])), grown: { str: 0, dex: 0, agi: 0, con: 0 }, use: { str: 0, dex: 0, agi: 0, con: 0 },
     weapon: 'longsword', armor: 'leather', shield: null, actives: [null, null], owned: { weapons: ['longsword'], armor: ['leather'], shields: [], skills: [], actives: [] }, skills: [],
+    items: [], eqi: { weapon: null, armor: null, shield: null, acc1: null, acc2: null }, nextIid: 1,
     upgrades: { hp: 0, stamina: 0, damage: 0, slots: 0, chain: 0 }, styles: { owned: ['cut', 'chop'], chain: ['cut', 'chop'], roles: { heavy: null, dash: null, counter: null, jump: null } }, hirelings: [], nextHid: 1, runs: 0, best: 0,
   };
 }
@@ -52,7 +56,11 @@ export function publicProfile(p) {
 export function fromJSON(txt) {
   try {
     const o = JSON.parse(txt); if (!o || o.v !== 1) return null; const d = newProfile(), p = Object.assign(d, o); if (o.created == null) p.created = true; if (!p.owned.shields) p.owned.shields = []; if (!p.owned.actives) p.owned.actives = []; if (!Array.isArray(p.actives)) p.actives = [null, null]; p.upgrades.chain = Math.min(CHAIN_UNLOCKS.length, p.upgrades.chain || 0); if (p.shield === undefined) p.shield = null;      // saves from before character creation count as made
-    p.upgrades = Object.assign({}, newProfile().upgrades, o.upgrades || {}); p.styles = Object.assign({}, newProfile().styles, o.styles || {}); p.styles.roles = Object.assign({}, newProfile().styles.roles, p.styles.roles || {}); return p;
+    p.upgrades = Object.assign({}, newProfile().upgrades, o.upgrades || {}); p.styles = Object.assign({}, newProfile().styles, o.styles || {}); p.styles.roles = Object.assign({}, newProfile().styles.roles, p.styles.roles || {});
+    p.items = (Array.isArray(p.items) ? p.items : []).map(cleanItem).filter(Boolean).slice(0, RUNCFG.bag); p.items.forEach(it => { if (!it.iid) it.iid = 0; });
+    p.nextIid = Math.max(p.nextIid | 0, 1, ...p.items.map(it => it.iid + 1)); p.items.forEach(it => { if (!it.iid) it.iid = p.nextIid++; });
+    p.eqi = Object.assign({}, newProfile().eqi, o.eqi || {}); for (const k of SLOTS) if (!p.items.some(it => it.iid === p.eqi[k])) p.eqi[k] = null;
+    return p;
   } catch (e) { return null; }
 }
 
@@ -68,13 +76,14 @@ export function spendPoint(p, a) { if (p.points <= 0 || !(a in p.attrs)) return 
 /* everything the sim needs to know about you, from the profile */
 export function derive(p) {
   const R = RUNCFG, b = R.base, A = a => attr(p, a);
-  const ldr = A('ldr'), chr = A('chr');
+  const ldr = A('ldr'), chr = A('chr'), I = sumItems(equippedItems(p));
   return {
-    dmgMult: (1 + R.str.dmg * (A('str') - b)) * (1 + 0.05 * p.upgrades.damage),
+    dmgMult: (1 + R.str.dmg * (A('str') - b)) * (1 + 0.05 * p.upgrades.damage) * (1 + I.dmg / 100),
+    armorAdd: I.armor / 100, goldF: 1 + I.gold / 100, xpF: 1 + I.xp / 100, traits: I.traits,
     dex: A('dex'),
-    spdMult: 1 + R.agi.speed * (A('agi') - b), regenMult: 1 + R.agi.regen * (A('agi') - b),
-    maxHp: CFG.player.hp + R.con.hp * (A('con') - b) + 4 * p.upgrades.hp,
-    staminaMax: CFG.stamina.max + R.con.stamina * (A('con') - b) + 10 * p.upgrades.stamina,
+    spdMult: (1 + R.agi.speed * (A('agi') - b)) * (1 + I.spd / 100), regenMult: (1 + R.agi.regen * (A('agi') - b)) * (1 + I.regen / 100),
+    maxHp: CFG.player.hp + R.con.hp * (A('con') - b) + 4 * p.upgrades.hp + I.hp,
+    staminaMax: CFG.stamina.max + R.con.stamina * (A('con') - b) + 10 * p.upgrades.stamina + I.sta,
     hireCap: Math.min(R.maxHirelings, 1 + Math.max(0, Math.floor((ldr - b) / R.ldr.perSlot))),
     hireStrength: 1 + R.ldr.strength * (ldr - b),
     hireDiscount: Math.min(R.chr.maxDiscount, Math.max(0, R.chr.discount * (chr - b))),
@@ -131,10 +140,41 @@ export function buy(p, kind, key) {
   if (kind === 'upgrade') { if (UPGRADES[key] && UPGRADES[key].hidden) return { ok: false, why: 'Not sold here.' }; if (p.upgrades[key] >= UPGRADES[key].max) return { ok: false, why: 'Maxed.' }; const r = pay(p, upgradePrice(p, key)); if (r.ok) p.upgrades[key]++; return r; }
   return { ok: false, why: 'Unknown item.' };
 }
-export const equipWeapon = (p, k) => p.owned.weapons.includes(k) ? (p.weapon = k, true) : false;
-export const equipArmor = (p, k) => p.owned.armor.includes(k) ? (p.armor = k, true) : false;
+export const equipWeapon = (p, k) => p.owned.weapons.includes(k) ? (p.weapon = k, p.eqi.weapon = null, true) : false;
+export const equipArmor = (p, k) => p.owned.armor.includes(k) ? (p.armor = k, p.eqi.armor = null, true) : false;
 export function equipActive(p, slot, k) { slot = slot | 0; if (slot < 0 || slot > 1) return false; if (!k || k === 'none') { p.actives[slot] = null; return true; } if (!p.owned.actives.includes(k)) return false; const o = p.actives.indexOf(k); if (o >= 0) p.actives[o] = p.actives[slot]; p.actives[slot] = k; return true; }
-export const equipShield = (p, k) => (!k || k === 'none') ? (p.shield = null, true) : p.owned.shields.includes(k) ? (p.shield = k, true) : false;
+export const equipShield = (p, k) => (!k || k === 'none') ? (p.shield = null, p.eqi.shield = null, true) : p.owned.shields.includes(k) ? (p.shield = k, p.eqi.shield = null, true) : false;
+
+/* ---------- items: rolled gear in the bag (RUNCFG.bag at most) and the five item slots ---------- */
+export const itemById = (p, iid) => (p.items || []).find(it => it.iid === iid) || null;
+/* the items that count: a weapon, armor or shield item only while it is the one in hand (the base still matches) */
+export function equippedItems(p) {
+  const out = [], e = p.eqi || {};
+  for (const s of SLOTS) {
+    const it = e[s] != null && itemById(p, e[s]); if (!it) continue;
+    if ((s === 'weapon' && p.weapon !== it.base) || (s === 'armor' && p.armor !== it.base) || (s === 'shield' && (p.shield !== it.base || twoHanded(p.weapon)))) continue;
+    out.push(it);
+  }
+  return out;
+}
+export function addItem(p, it) {                     // into the bag; a full bag sells it on the spot. returns 'bag' or the gold it sold for
+  if (p.items.length >= RUNCFG.bag) { const g = sellValue(it); p.gold += g; return g; }
+  p.items.push(Object.assign({}, it, { iid: p.nextIid++ })); return 'bag';
+}
+export function equipItem(p, iid, slot) {
+  const it = itemById(p, iid); if (!it) return { ok: false, why: 'No such item.' };
+  if (it.slot === 'acc') { slot = slot === 'acc1' || slot === 'acc2' ? slot : (p.eqi.acc1 == null ? 'acc1' : p.eqi.acc2 == null ? 'acc2' : 'acc1'); const o = slot === 'acc1' ? 'acc2' : 'acc1'; if (p.eqi[o] === iid) p.eqi[o] = null; p.eqi[slot] = iid; return { ok: true }; }
+  if (it.slot === 'weapon') { p.weapon = it.base; p.eqi.weapon = iid; return { ok: true }; }
+  if (it.slot === 'armor') { p.armor = it.base; p.eqi.armor = iid; return { ok: true }; }
+  if (it.slot === 'shield') { if (twoHanded(p.weapon)) return { ok: false, why: 'A two-handed weapon leaves no hand for a shield.' }; p.shield = it.base; p.eqi.shield = iid; return { ok: true }; }
+  return { ok: false, why: 'Cannot equip that.' };
+}
+export function unequipSlot(p, slot) { if (!(slot in p.eqi)) return false; const it = itemById(p, p.eqi[slot]); p.eqi[slot] = null; if (it && slot === 'shield') p.shield = null; return true; }
+export function sellItem(p, iid) {
+  const it = itemById(p, iid); if (!it) return { ok: false, why: 'No such item.' };
+  for (const s of SLOTS) if (p.eqi[s] === iid) unequipSlot(p, s);
+  p.items = p.items.filter(x => x !== it); const g = sellValue(it); p.gold += g; return { ok: true, gold: g };
+}
 export const twoHanded = w => !!(CFG.weapons[w] && CFG.weaponClasses[CFG.weapons[w].cls].twoHanded);
 /* ---------- styles: attack animations, the combo chain, and the heavy / dash / counter / jump attacks ---------- */
 export const STYLE_PRICE = { cut: 0, chop: 0, attack2: 40, lunge: 60 }, STYLE_PRICE_CUSTOM = 80;          // PLACEHOLDER
@@ -227,7 +267,7 @@ export const stageOf = wave => Math.floor(wave / RUNCFG.exitEvery);
 export function buildOf(p) {
   const d = derive(p);
   return { name: p.name, look: p.look || null, level: p.level, weapon: p.weapon, armor: p.armor, shield: p.shield || null, actives: (p.actives || [null, null]).slice(0, 2), skills: p.skills.slice(),
-    d: { dex: d.dex, maxHp: d.maxHp, staminaMax: d.staminaMax, dmgMult: d.dmgMult, spdMult: d.spdMult, regenMult: d.regenMult },
+    d: { dex: d.dex, maxHp: d.maxHp, staminaMax: d.staminaMax, dmgMult: d.dmgMult, spdMult: d.spdMult, regenMult: d.regenMult, armorAdd: d.armorAdd, goldF: d.goldF, xpF: d.xpF }, traits: d.traits.slice(),
     styles: { chain: p.styles.chain.slice(0, d.chainSlots), roles: Object.assign({}, p.styles.roles) }, hirelings: p.hirelings.map(h => allySpec(h, p)) };
 }
 RUNCFG.cart = { x: 570, r: 46 };                    // standing here (within r) with the cart panel open is what "at the cart" means
@@ -258,7 +298,16 @@ export class Run {
   tierOf(m) { const a = RUNCFG.rank.at; let t = 0; for (let i = 0; i < a.length; i++) if (m.rank.score >= a[i]) t = i; return t; }
   get tier() { return this.tierOf(this.me); }
   get rankName() { return RUNCFG.rank.names[this.tier]; }
-  goldMult(m) { return 1 + RUNCFG.rank.goldMult * this.tierOf(m || this.me); }
+  goldMult(m) { m = m || this.me; return (1 + RUNCFG.rank.goldMult * this.tierOf(m)) * ((m.build && m.build.d && m.build.d.goldF) || 1); }
+  hasTrait(m, k) { return !!(m.build && Array.isArray(m.build.traits) && m.build.traits.includes(k)); }
+  /* loot: every player rolls their own; elites and bosses may drop, chests always do */
+  lootKill(f) { const L = RUNCFG.loot, ch = L.kill[f.kind] || 0; if (!ch) return; const boss = !!(CFG.kinds[f.kind] && CFG.kinds[f.kind].boss) || f.kind === 'general' || f.kind === 'knight'; for (const m of this.members) if (this.lootRng() < ch) this.giveLoot(m, boss ? L.bossLuck : 0); }
+  giveLoot(m, luck) {
+    if (!this.lootRng) this.lootRng = makeRng(hash32(this.seed, 999));
+    const it = rollItem(this.lootRng, Math.max(1, this.wave), { luck: luck + (this.hasTrait(m, 'magpie') ? RUNCFG.loot.magpie : 0) }); if (!m.loot) m.loot = []; m.loot.push(it);
+    const q = this.pl(m), R = rarityOf(it.rarity); if (q) { this.sim.text(q.x, q.y - 130, '\u25c6 ' + itemName(it), R.col, it.rarity === 'common' ? 9 : 11); if (it.rarity !== 'common') this.sim.burst(q.x, q.y - 60, 10, R.col, 110); }
+    this.say(m.name + ' found ' + (it.rarity === 'common' ? '' : R.n + ' ') + itemName(it) + '.'); return it;
+  }
   byPid(pid) { return this.members.find(m => m.pid === pid) || null; }
   idx(m) { return this.sim.players.findIndex(q => q.pid === m.pid); }
   pl(m) { return this.sim.players.find(q => q.pid === m.pid) || null; }
@@ -295,7 +344,7 @@ export class Run {
     m = m || this.me; if (m.p) m.build = buildOf(m.p);
     const b = m.build, d = b.d, sim = this.sim, tier = CFG.tiers[b.armor], bonus = inRun ? 1 + RUNCFG.rank.dmgBonus * this.tierOf(m) : 1, i = this.idx(m); if (i < 0) return;
     applyCmd(sim, { t: 'set', p: i, weapon: b.weapon, dex: d.dex, maxHp: d.maxHp, hp: d.maxHp, staminaMax: d.staminaMax, stamina: d.staminaMax, dmgMult: d.dmgMult * bonus, spdMult: d.spdMult, regenMult: d.regenMult,
-      armorPct: tier.pct, dur: tier.dur, durMax: tier.dur, broken: false, inv: !inRun, actives: (b.actives || [null, null]).map(k => ACTIVES[k] ? k : null), shield: b.shield && SHIELDS[b.shield] && !twoHanded(b.weapon) ? Object.assign({ key: b.shield }, SHIELDS[b.shield]) : null, skills: { riposte: b.skills.includes('riposte'), shove: b.skills.includes('shove'), multi: b.skills.includes('multi') } });
+      armorPct: Math.min(0.85, tier.pct + (d.armorAdd || 0)), dur: tier.dur, traits: Object.fromEntries((b.traits || []).filter(k => SIM_TRAITS.includes(k)).map(k => [k, true])), durMax: tier.dur, broken: false, inv: !inRun, actives: (b.actives || [null, null]).map(k => ACTIVES[k] ? k : null), shield: b.shield && SHIELDS[b.shield] && !twoHanded(b.weapon) ? Object.assign({ key: b.shield }, SHIELDS[b.shield]) : null, skills: { riposte: b.skills.includes('riposte'), shove: b.skills.includes('shove'), multi: b.skills.includes('multi') } });
     const q = sim.players[i]; q.name = b.name; q.look = b.look || null; q.armorKey = b.armor; q.roleStyles = Object.assign({}, b.styles.roles); m.down = false;
     if (this.hooks.build) this.hooks.build(m, i);                          // the page bakes the chain and attack moves it knows
   }
@@ -330,9 +379,10 @@ export class Run {
     const sim = this.sim; this.map = MAPS[map] ? map : 'fields'; this.wave = 0; this.applyMap(true);
     sim.clearEnemies(); sim.mode = 'run'; sim.manual = true; sim.proj = []; this.result = null;
     this.members.forEach((m, k) => {
-      if (m.p) m.p.runs++; m.gold = 0; m.kills = 0; m.xpGain = 0; m.levelUps = 0; m.uses = {}; m.hireXp = 0; m.rank = { score: 0, last: '', idle: 0, tier: 0 }; m.peak = 0; m.result = null; m.vote = null; m.ready = false; m.down = false;
+      if (m.p) m.p.runs++; m.loot = []; m.gold = 0; m.kills = 0; m.xpGain = 0; m.levelUps = 0; m.uses = {}; m.hireXp = 0; m.rank = { score: 0, last: '', idle: 0, tier: 0 }; m.peak = 0; m.result = null; m.vote = null; m.ready = false; m.down = false;
       const q = this.pl(m); q.x = 170 - k * 26; q.y = 282; q.swing = null; q.grab = null; this.applyBuild(true, m);
     });
+    this.lootRng = makeRng(hash32(this.seed, ((this.me.p && this.me.p.runs) || 0) + 101));
     this.spawnAllies(); this.say('The run begins.'); this.startWave(1);
   }
   spawnAllies() { this.sim.clearAllies(); this.members.forEach(m => this.spawnAlliesFor(m)); }
@@ -368,8 +418,8 @@ export class Run {
     for (const m of this.members) { const q = this.pl(m), t = this.tierOf(m); m.peak = Math.max(m.peak || 0, t); if (q) q.awe = t >= 4 ? 1 : t >= 3 ? 0.5 : 0; }   // a high style rank makes enemies balk
     for (const f of feed) {
       const who = f.pid != null ? [this.byPid(f.pid)].filter(Boolean) : (f.t === 'kill' ? this.members : [this.me]);
-      if (f.t === 'chest') { for (const m of this.members) m.gold += Math.round(f.gold * this.goldMult(m)); continue; }   // everyone in the party gets the chest's gold
-      if (f.t === 'kill') { for (const m of who) this.onKill(m, f, who.length); }
+      if (f.t === 'chest') { for (const m of this.members) { m.gold += Math.round(f.gold * this.goldMult(m)); if (this.lootRng() < RUNCFG.loot.chest) this.giveLoot(m, 0); } continue; }   // everyone in the party gets the chest's gold and their own item
+      if (f.t === 'kill') { for (const m of who) this.onKill(m, f, who.length); this.lootKill(f); }
       else if (f.t === 'hit') { for (const m of who) this.onHit(m, f.move); }
       else if (f.t === 'hurt') { for (const m of who) { m.rank.score = 0; m.rank.last = ''; this.train(m, 'hurt'); this.syncRank(m); } }
     }
@@ -405,10 +455,11 @@ export class Run {
   train(m, kind) { if (m.p) return trainFromUse(m.p, kind); m.uses[kind] = (m.uses[kind] || 0) + 1; return false; }
   onKill(m, f, share) {
     const R = RUNCFG, k = f.kind; m.kills++;
-    m.gold += Math.max(1, Math.round((R.gold.kill[k] || 1) * this.goldMult(m) / share)); this.giveXp(m, Math.max(1, Math.round((R.xp.kill[k] || 1) / share)));
+    let gk = Math.max(1, Math.round((R.gold.kill[k] || 1) * this.goldMult(m) / share)); if (this.hasTrait(m, 'gambler')) gk = this.lootRng && this.lootRng() < 0.5 ? 0 : gk * 2;
+    m.gold += gk; this.giveXp(m, Math.max(1, Math.round((R.xp.kill[k] || 1) / share)));
   }
   giveXp(m, n) {
-    m.xpGain += n; if (!m.p) return;
+    n = Math.max(1, Math.round(n * ((m.build && m.build.d && m.build.d.xpF) || 1))); m.xpGain += n; if (!m.p) return;
     const up = addXp(m.p, n); if (up) { m.levelUps += up; this.say(m.name + ' reached level ' + m.p.level + '.'); const q = this.pl(m); if (q) this.sim.levelFx(q); }
   }
   onHit(m, move) {
@@ -454,13 +505,13 @@ export class Run {
     if (this.phase !== 'vote') return;
     const leave = this.members.filter(m => m.vote === 'leave').length, stay = this.members.length - leave;
     if (leave > stay) {
-      for (const m of this.members) { const g = this.leavePayOf(m); if (m.p) { m.p.gold += g; m.p.best = Math.max(m.p.best, this.wave); m.p.bestRank = Math.max(m.p.bestRank || 0, m.peak || 0); } m.result = { kind: 'left', wave: this.wave, gold: g, kills: m.kills, xp: m.xpGain, levels: m.levelUps, uses: m.uses, hireXp: m.hireXp }; m.acked = false; }
+      for (const m of this.members) { const g = this.leavePayOf(m); if (m.p) { m.p.gold += g; m.p.best = Math.max(m.p.best, this.wave); m.p.bestRank = Math.max(m.p.bestRank || 0, m.peak || 0); } const loot = m.loot || []; let sold = 0; if (m.p) for (const it of loot) { const r = addItem(m.p, it); if (r !== 'bag') sold += r; } m.result = { kind: 'left', wave: this.wave, gold: g, kills: m.kills, xp: m.xpGain, levels: m.levelUps, uses: m.uses, hireXp: m.hireXp, loot: loot.slice(), sold }; m.loot = []; m.acked = false; }
       this.phase = 'left'; this.ackAt = this.sim.t + RUNCFG.ackSecs;
     } else { this.say(this.members.length > 1 ? 'The party presses on.' : ''); this.phase = 'between'; this.timer = RUNCFG.between; }
   }
   die() {
     this.phase = 'dead'; this.ackAt = this.sim.t + RUNCFG.ackSecs;
-    for (const m of this.members) { if (m.p) { m.p.best = Math.max(m.p.best, this.wave - 1); m.p.bestRank = Math.max(m.p.bestRank || 0, m.peak || 0); } m.result = { kind: 'dead', wave: this.wave, lost: m.gold, kills: m.kills, xp: m.xpGain, levels: m.levelUps, uses: m.uses, hireXp: m.hireXp }; m.gold = 0; m.acked = false; }   // the run's gold is gone; gear, levels and unlocks stay
+    for (const m of this.members) { if (m.p) { m.p.best = Math.max(m.p.best, this.wave - 1); m.p.bestRank = Math.max(m.p.bestRank || 0, m.peak || 0); } m.result = { kind: 'dead', wave: this.wave, lost: m.gold, lostItems: (m.loot || []).length, kills: m.kills, xp: m.xpGain, levels: m.levelUps, uses: m.uses, hireXp: m.hireXp }; m.gold = 0; m.loot = []; m.acked = false; }   // the run's gold is gone; gear, levels and unlocks stay
   }
   ack(pid) { const m = this.byPid(pid); if (!m) return; m.acked = true; if (this.members.every(o => o.acked)) this.enterCamp(); }
   returnToCamp() { if (this.phase === 'dead' || this.phase === 'left') this.ack(this.me.pid); }
@@ -471,10 +522,10 @@ const R_HP = () => RUNCFG.waveHp;
 export function applyRemoteResult(p, r) {
   if (!r || r.kind === 'wait' || (r.kind !== 'left' && r.kind !== 'dead')) return { levels: 0 };
   const n = (v, hi) => Math.max(0, Math.min(hi, Math.floor(+v) || 0)), wave = n(r.wave, 500);      // the host's numbers are not trusted: each is held to what one run could earn
-  r = { kind: r.kind, wave, xp: n(r.xp, 400 + 120 * wave), gold: n(r.gold, 60 + 60 * wave), hireXp: n(r.hireXp, 20 * wave + 20), uses: Object.fromEntries(['heavy', 'throw', 'slam', 'strike', 'light', 'counter', 'dash', 'jump', 'hurt'].map(k => [k, n(r.uses && r.uses[k], 1500)])) };
+  r = { loot: r.loot, kind: r.kind, wave, xp: n(r.xp, 400 + 120 * wave), gold: n(r.gold, 60 + 60 * wave), hireXp: n(r.hireXp, 20 * wave + 20), uses: Object.fromEntries(['heavy', 'throw', 'slam', 'strike', 'light', 'counter', 'dash', 'jump', 'hurt'].map(k => [k, n(r.uses && r.uses[k], 1500)])) };
   let up = addXp(p, r.xp || 0);
   for (const k in (r.uses || {})) for (let i = 0; i < r.uses[k]; i++) trainFromUse(p, k);
   for (const h of p.hirelings) for (let i = 0; i < (r.hireXp || 0); i++) hirelingXp(h, 1);
-  if (r.kind === 'left') { p.gold += r.gold; p.best = Math.max(p.best, r.wave); } else p.best = Math.max(p.best, r.wave - 1);
+  if (r.kind === 'left') { p.gold += r.gold; p.best = Math.max(p.best, r.wave); for (const it of (Array.isArray(r.loot) ? r.loot : []).slice(0, 6 + Math.ceil(wave / 2)).map(cleanItem).filter(Boolean)) addItem(p, it); } else p.best = Math.max(p.best, r.wave - 1);
   return { levels: up };
 }
