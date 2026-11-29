@@ -510,4 +510,16 @@ console.log('PASS shrug off after surviving crit');
   console.log('PASS guard zone and down hits');
 }
 
+// Motley the thief: walks to a chest, picks it, and won't while an enemy is close
+{
+  const s = fresh('longsword', 5); s.player.x = 200; s.thief = { x: 160, y: s.player.y, face: 1, state: 'follow', t: 0 };
+  const c = s.addChest(400, s.player.y, 30); s.feed = [];
+  const e = s.spawn({ tier: 'leather', dur: 99, ai: 'stand' }); e.x = 395; e.y = c.y;
+  for (let i = 0; i < 60 * 6; i++) s.step(1 / 60);
+  assert(!c.open && s.thief.cower, 'an enemy beside the chest keeps the thief cowering');
+  e.state = 'dead'; e.hp = 0; for (let i = 0; i < 60 * 3; i++) s.step(1 / 60);
+  assert(c.open, 'with the enemy gone the lock is picked'); assert(s.feed.some(f => f.t === 'chest' && f.gold === 30), 'the chest reports its gold');
+  console.log('PASS thief opens chests');
+}
+
 console.log('\nALL SIM TESTS PASSED');

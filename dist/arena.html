@@ -14358,6 +14358,18 @@ void main(){
       g._kind = kind;
       return g;
     }
+    if (kind === "dagger") {
+      box(0.03, 0.1, 0.03, "#3a2a1c", g, 0, -0.01, 0);
+      box(0.12, 0.024, 0.04, "#c9a24a", g, 0, -0.07, 0);
+      box(0.045, 0.2, 0.026, W2, g, 0, -0.18, 0);
+      box(0.024, 0.06, 0.02, W2, g, 0, -0.31, 0);
+      g._tipY = -0.34;
+      g._gripTop = 0.04;
+      g._len = 0.3;
+      g._two = false;
+      g._kind = kind;
+      return g;
+    }
     if (kind === "spear") {
       const L2 = 1.55, y03 = 0.3;
       box(0.032, L2 + 0.35, 0.032, WOOD, g, 0, y03 - L2 / 2 + 0.17, 0);
@@ -14464,6 +14476,7 @@ void main(){
     black: { label: "Black and gold", c: ["#1d1d22", "#c9a24a"] },
     white: { label: "White and black", c: ["#efeadb", "#17171a"] },
     gold: { label: "Gold and blue", c: ["#d9b24a", "#2c4a8c"] },
+    motley: { label: "Harlequin motley", c: ["#e8c22a", "#1c1a22"] },
     ash: { label: "Ash grey", c: ["#6b6f78", "#d9dde3"] }
   };
   var shade = (hex, f) => {
@@ -14822,6 +14835,15 @@ void main(){
     if (long) tube(a.eg, -0.01, -0.19, 0.054, 0.046, m, 10);
   });
   HEADS.bare = { label: "Bare head", f: (k) => {
+  } };
+  HEADS.jester = { label: "Jester's cap", f: (k) => {
+    const { H } = k, A = k.A || "#e8c22a", B = k.B || "#1c1a22", mA = mat("jA" + A, () => cloth(A)), mB = mat("jB" + B, () => cloth(B));
+    dome(H, 0, 0.1, 0.018, 0.106, 0.126, 0.14, mA);
+    dome(H, -0.05, 0.19, 0, 0.042, 0.046, 0.21, mA, 0, 1.15);
+    dome(H, 0.05, 0.19, 0, 0.042, 0.046, 0.21, mB, 0, -1.15);
+    box(0.04, 0.04, 0.04, "#f0d36a", H, -0.265, 0.29, 0);
+    box(0.04, 0.04, 0.04, "#f0d36a", H, 0.265, 0.29, 0);
+    box(0.22, 0.022, 0.028, B, H, 0, 0.105, 0.11);
   } };
   HEADS.cap = { label: "Arming cap", f: (k) => {
     const { H } = k, m = mat("cap" + k.B, () => quilt(shade(k.B, -0.15), shade(k.B, -0.45)));
@@ -15484,6 +15506,8 @@ void main(){
     // blade held out flat for the spin
     hookthrow: P({ w: 1, py: -0.03, pel: [14, -30, 0], head: [-2, 0], hand: [-0.2, 0.3, -0.1], blade: [0, 0.8, -0.5], far: [0.2, 0.58, 0.7], legN: [-40, 0, 50, 0, 0], legF: [34, 0, 38, 0, 0] }),
     // the off hand flung forward with the rope
+    picklock: P({ w: 1, py: -0.2, pel: [24, 0, 0], head: [22, 0], hand: [0.02, 0.06, 0.34], blade: [0, -0.4, 0.8], far: [0.08, 0.08, 0.36], legN: [-70, 0, 110, 0, 0], legF: [10, 0, 120, 0, 0] }),
+    // crouched at a lock, both hands working it
     shoot: P({ w: 1, py: -0.01, pel: [6, -4, 0], head: [-2, 0], hand: [0, 0.55, 0.62], blade: [0, 0.3, 1], far: [0.1, 0.45, 0.58], legN: [-30, 0, 38, 0, 0], legF: [26, 0, 32, 0, 0] })
   };
   var STATE_TWO = { two: true, grip: 0.12 };
@@ -15511,7 +15535,7 @@ void main(){
     if (!a) return null;
     if (f.two) a = Object.assign({}, a, STATE_TWO, { hand: [0, a.hand[1] - 0.2, a.hand[2] - 0.05] });
     const idle = f.two ? KEYS.idleTwo[0] : KEYS.idle1[0];
-    if (k === "block" || k === "shieldup" || k === "dash") return lerpP(idle, a, Math.min(1, (k !== "dash" ? (st.u || 0) * 14 : u * 6) + 0.2));
+    if (k === "block" || k === "shieldup" || k === "dash" || k === "picklock") return lerpP(idle, a, Math.min(1, (k !== "dash" ? (st.u || 0) * 14 : u * 6) + 0.2));
     return lerpP(idle, a, env(u));
   };
   M3.pose = function(role, f) {
@@ -15911,7 +15935,7 @@ void main(){
       }
       keys.push(M3.buildPose(ks2[0], two));
       T.push(L);
-      CLOOP[typ + (two ? 2 : 1)] = { keys, T, len: L, period: def.loop || { idle: 3, shieldup: 1.2, launched: 1, block: 1.2, stun: 1.333 }[typ] || 0.55 };
+      CLOOP[typ + (two ? 2 : 1)] = { keys, T, len: L, period: def.loop || { idle: 3, shieldup: 1.2, launched: 1, block: 1.2, stun: 1.333, picklock: 1 }[typ] || 0.55 };
     }
     return true;
   };
@@ -16071,6 +16095,8 @@ void main(){
     // PLACEHOLDER: a fighter's hit capsule, metres (side view)
     spacing: { want: 0.85, min: 0.6, back: 0.75 },
     // enemies stand at 85% of their blade's reach, back off when you're closer than 60%
+    thief: { speed: 120, pick: 1.6, scare: 46, trail: 38, linger: 3 },
+    // Motley the harlequin thief: walks to a locked chest and picks it (1.6 s); an enemy within 46 px makes it cower and stop picking
     guardZone: { r: 46, cost: 6, boostT: 4, boost: 1.25 },
     // a raised shield shelters fighters within 46 px behind or beside it; the guard hits 25% harder for 4 s after
     otg: { mult: 1.5, wake: 0.35 },
@@ -16284,6 +16310,8 @@ void main(){
       this.players = [this.mkPlayer(0, null)];
       this.player = this.players[0];
       this.credit = null;
+      this.thief = null;
+      this.chests = [];
       this.mode = this.mode || "arena";
       this.outcome = null;
       this.spawned = 0;
@@ -16614,6 +16642,7 @@ void main(){
       }
       this.crowdPlan();
       this.formStep(dt);
+      this.thiefStep(dt);
       this.useP(this.players[0]);
       this.credit = null;
       for (const e of this.enemies) {
@@ -17816,6 +17845,68 @@ void main(){
       this.shake = Math.max(this.shake, 0.1);
     }
     /* ---------- the crowd: who may swing at whom this step ---------- */
+    /* Motley, the company's harlequin thief (after Dragon's Crown's Rannie): untouchable, never fights. Trails the nearest fighter; when a locked chest
+       is on the field it walks over and picks the lock. Enemies close by make it cower, so the chest only opens once you've cleared space around it. */
+    thiefStep(dt) {
+      const T = this.thief;
+      if (!T) return;
+      const C = this.cfg.thief;
+      for (const c of this.chests) if (c.open) c.openT = (c.openT || 0) + dt;
+      this.chests = this.chests.filter((c) => !c.open || c.openT < C.linger);
+      T.moving = false;
+      T.cower = false;
+      const lead = this.players.filter((q) => q.hp > 0).sort((a, b) => Math.abs(a.x - T.x) - Math.abs(b.x - T.x))[0];
+      const ch2 = this.chests.find((c) => !c.open);
+      const scared = this.enemies.some((e) => e.state === "alive" && !e.dummy && Math.abs(e.x - T.x) < C.scare && Math.abs(e.y - T.y) < 24);
+      let tx2, ty;
+      if (ch2) {
+        tx2 = ch2.x - 16;
+        ty = ch2.y + 1;
+        if (Math.abs(T.x - tx2) < 4 && Math.abs(T.y - ty) < 4) {
+          T.state = "pick";
+          T.face = 1;
+          if (scared) {
+            T.cower = true;
+            return;
+          }
+          T.t += dt;
+          if (T.t >= C.pick) {
+            ch2.open = true;
+            ch2.openT = 0;
+            T.t = 0;
+            T.state = "follow";
+            this.feed.push({ t: "chest", gold: ch2.gold });
+            this.text(ch2.x, ch2.y - 44, "+" + ch2.gold + " G", "#ffd27a", 11);
+            this.burst(ch2.x, ch2.y - 14, 12, "#ffd27a", 110);
+          }
+          return;
+        }
+        T.state = "goto";
+      } else {
+        T.t = 0;
+        T.state = "follow";
+        if (!lead) return;
+        tx2 = lead.x - (lead.face || 1) * C.trail;
+        ty = lead.y + 8;
+      }
+      const dx2 = tx2 - T.x, dy = ty - T.y, sp2 = C.speed * (T.state === "goto" ? 1.15 : 1);
+      if (Math.abs(dx2) > 3) {
+        T.x = this.clampX(T.x + Math.sign(dx2) * Math.min(Math.abs(dx2), sp2 * dt));
+        T.moving = true;
+        T.face = dx2 > 0 ? 1 : -1;
+      }
+      if (Math.abs(dy) > 2) {
+        T.y = this.clampY(T.y + Math.sign(dy) * Math.min(Math.abs(dy), sp2 * 0.7 * dt));
+        T.moving = true;
+      }
+      if (T.moving) T.walkT = (T.walkT || 0) + dt;
+      else if (lead) T.face = Math.sign(lead.x - T.x) || 1;
+    }
+    addChest(x, y, gold) {
+      const c = { id: this.nextId++, x: this.clampX(x), y: this.clampY(y), gold, open: false, openT: 0 };
+      this.chests.push(c);
+      return c;
+    }
     crowdPlan() {
       const K = this.cfg.crowd, by = /* @__PURE__ */ new Map();
       for (const e of this.enemies) {
@@ -18319,6 +18410,8 @@ void main(){
     chr: { discount: 0.02, maxDiscount: 0.5 },
     maxHirelings: 3,
     xp: { base: 20, growth: 1.35, kill: { fodder: 2, soldier: 4, tank: 9, elite: 25, knight: 45, general: 120 }, wave: 5 },
+    chest: { every: 2, gold: 6, var: 0.4 },
+    // a locked chest is left on the field after every 2nd wave; Motley the thief opens it for about 6 x wave gold each
     gold: { kill: { fodder: 1, soldier: 2, tank: 5, elite: 14, knight: 30, general: 90 }, wave: 3, early: 1, earlyUntil: 5 },
     // wave bonus is gold x wave number; the first 5 waves pay 1 x wave
     exitEvery: 5,
@@ -18894,6 +18987,8 @@ void main(){
       sim.clearEnemies();
       sim.clearAllies();
       sim.proj = [];
+      sim.thief = null;
+      sim.chests = [];
       this.members.forEach((m, k) => {
         const q = this.pl(m);
         q.x = 330 + k * 26;
@@ -18994,6 +19089,10 @@ void main(){
       });
     }
     startWave(n) {
+      if (!this.sim.thief) {
+        const lead = this.pl(this.me) || this.sim.players[0];
+        this.sim.thief = { x: (lead ? lead.x : 300) - 40, y: lead ? lead.y + 8 : 290, face: 1, state: "follow", t: 0, walkT: 0, moving: false, cower: false };
+      }
       this.banner = { text: "WAVE " + n, at: this.sim.t };
       this.wave = n;
       this.phase = "wave";
@@ -19042,6 +19141,10 @@ void main(){
       }
       for (const f of feed) {
         const who = f.pid != null ? [this.byPid(f.pid)].filter(Boolean) : f.t === "kill" ? this.members : [this.me];
+        if (f.t === "chest") {
+          for (const m of this.members) m.gold += Math.round(f.gold * this.goldMult(m));
+          continue;
+        }
         if (f.t === "kill") {
           for (const m of who) this.onKill(m, f, who.length);
         } else if (f.t === "hit") {
@@ -19177,6 +19280,11 @@ void main(){
         m.down = false;
       }
       this.spawnAllies();
+      if (this.wave % R3.chest.every === 0) {
+        const B = sim.bounds, x = B.left + 80 + this.rng() * Math.max(40, B.right - B.left - 160), y = CFG.band.top + 10 + this.rng() * (CFG.band.bottom - CFG.band.top - 20);
+        sim.addChest(x, y, Math.max(1, Math.round(R3.chest.gold * this.wave * (1 - R3.chest.var / 2 + this.rng() * R3.chest.var))));
+        this.say("A chest! Motley is on it.");
+      }
       if (this.wave % R3.exitEvery === 0) {
         this.phase = "vote";
         this.voteAt = sim.t + R3.voteSecs;
@@ -30881,6 +30989,8 @@ void main(){
       enemies: sim.enemies.map((e) => Object.assign(pickR(e, E_KEYS, r1), { jug: JUG(e.jug), atk: e.atk ? pickR(e.atk, ["t", "dur", "hitAt", "heavy", "hit"], r2) : null, fly: e.fly ? { vx: r1(e.fly.vx || 0), vz: r1(e.fly.vz || 0), fr: !!e.fly.fr } : null })),
       allies: sim.allies.map((a) => Object.assign(pickR(a, A_KEYS, r1), { atk: a.atk ? { t: r2(a.atk.t) } : null })),
       proj: sim.proj.map((q) => ({ x: r1(q.x), y: r1(q.y), vx: r1(q.vx), vy: r1(q.vy) })),
+      thief: sim.thief ? { x: r1(sim.thief.x), y: r1(sim.thief.y), face: sim.thief.face, state: sim.thief.state, t: r2(sim.thief.t), walkT: r2(sim.thief.walkT || 0), moving: !!sim.thief.moving, cower: !!sim.thief.cower } : null,
+      chests: (sim.chests || []).slice(0, 6).map((c) => ({ id: c.id, x: r1(c.x), y: r1(c.y), open: !!c.open, openT: r2(c.openT || 0), gold: c.gold })),
       bounds: sim.bounds,
       view: sim.view || null,
       formX: sim.formX == null ? null : r1(sim.formX),
@@ -30899,6 +31009,11 @@ void main(){
     };
   }
   function applySnap(sim, m, myPid) {
+    {
+      const T = m.thief;
+      sim.thief = T && isFinite(+T.x) ? { x: +T.x, y: +T.y || 280, face: T.face < 0 ? -1 : 1, state: ["follow", "goto", "pick"].includes(T.state) ? T.state : "follow", t: Math.min(9, +T.t || 0), walkT: +T.walkT || 0, moving: !!T.moving, cower: !!T.cower } : null;
+      sim.chests = Array.isArray(m.chests) ? m.chests.slice(0, 6).filter((c) => isFinite(+c.x)).map((c) => ({ id: +c.id || 0, x: +c.x, y: +c.y || 280, open: !!c.open, openT: Math.min(9, +c.openT || 0), gold: Math.min(99999, +c.gold || 0) })) : [];
+    }
     if (m.bounds) sim.bounds = { left: +m.bounds.left || 24, right: Math.min(2e3, +m.bounds.right || 616) };
     sim.view = m.view && +m.view.z > 0.3 && +m.view.z <= 1 ? { z: +m.view.z, oy: +m.view.oy || 0 } : null;
     sim.t = +m.time || 0;
@@ -31563,6 +31678,8 @@ void main(){
       const list = sim.players.map((q) => ({ kind: "p", q, y: q.y })).concat(sim.enemies.map((e) => ({ kind: "e", e, y: e.y - (e.state === "dying" ? 0.5 : 0) }))).concat(sim.allies.map((a) => ({ kind: "a", a, y: a.y - (a.state === "dying" ? 0.5 : 0) })));
       const CA = runui && runui.campActors ? runui.campActors() : [];
       for (const c of CA) list.push({ kind: "c", c, y: c.y });
+      if (sim.thief) list.push({ kind: "thief", y: sim.thief.y });
+      for (const ch2 of sim.chests || []) list.push({ kind: "chest", ch: ch2, y: ch2.y - 1 });
       list.sort((a, b) => a.y - b.y);
       const target = !p.swing ? sim.findTarget(w) : sim.enemies.find((e) => e.id === p.swing.target);
       for (const it of list) {
@@ -31599,6 +31716,78 @@ void main(){
             st: playerState(q),
             style: q.swing && q.swing.kind && q.swing.kind !== "light" ? (mine && !(runui && runui.active) ? roleStyle : q.roleStyles || {})[q.swing.kind] || { heavy: "chop", dash: qw.twoHanded ? "lunge" : "cut", counter: "cut", jump: "chop" }[q.swing.kind] : q.swing && q.swing.style || (mine ? look.style : "cut")
           }, model3d_default.grabAtt(sim, qw.twoHanded)));
+        } else if (it.kind === "chest") {
+          const c = it.ch, x = Math.round(c.x), y = Math.round(c.y), fade = c.open ? Math.max(0, 1 - Math.max(0, c.openT - 2) / 1) : 1;
+          ctx2.save();
+          ctx2.globalAlpha = fade;
+          ctx2.fillStyle = "rgba(0,0,0,.35)";
+          ctx2.beginPath();
+          ctx2.ellipse(x, y + 1, 16, 4, 0, 0, 7);
+          ctx2.fill();
+          ctx2.fillStyle = "#3a2412";
+          ctx2.fillRect(x - 14, y - 16, 28, 16);
+          ctx2.fillStyle = "#5a3a1e";
+          ctx2.fillRect(x - 13, y - 15, 26, 14);
+          ctx2.fillStyle = "#2a2a30";
+          ctx2.fillRect(x - 14, y - 12, 28, 2);
+          ctx2.fillRect(x - 9, y - 16, 2, 16);
+          ctx2.fillRect(x + 7, y - 16, 2, 16);
+          if (!c.open) {
+            ctx2.fillStyle = "#3a2412";
+            ctx2.fillRect(x - 15, y - 24, 30, 9);
+            ctx2.fillStyle = "#6a4626";
+            ctx2.fillRect(x - 14, y - 23, 28, 7);
+            ctx2.fillStyle = "#2a2a30";
+            ctx2.fillRect(x - 9, y - 24, 2, 9);
+            ctx2.fillRect(x + 7, y - 24, 2, 9);
+            ctx2.fillStyle = "#c9a24a";
+            ctx2.fillRect(x - 2, y - 17, 4, 5);
+            ctx2.fillStyle = "#1a1208";
+            ctx2.fillRect(x - 1, y - 15, 2, 2);
+          } else {
+            ctx2.fillStyle = "#3a2412";
+            ctx2.fillRect(x - 15, y - 34, 30, 6);
+            ctx2.fillStyle = "#6a4626";
+            ctx2.fillRect(x - 14, y - 33, 28, 4);
+            ctx2.fillStyle = "#ffd27a";
+            ctx2.fillRect(x - 11, y - 18, 22, 3);
+            ctx2.fillStyle = "#fff1b8";
+            ctx2.fillRect(x - 6, y - 19, 3, 1);
+            ctx2.fillRect(x + 4, y - 19, 2, 1);
+          }
+          ctx2.restore();
+        } else if (it.kind === "thief") {
+          const T = sim.thief, pick = T.state === "pick" && !T.cower;
+          drawFigure({
+            role: "p",
+            cacheId: pick || T.moving || T.cower ? null : "thief",
+            x: T.x,
+            y: T.y,
+            z: 0,
+            face: T.face,
+            tier: "leather",
+            pHead: "jester",
+            pBody: "jack",
+            pLiv: "motley",
+            pMetal: "steel",
+            two: false,
+            wkind: "dagger",
+            shield: false,
+            t: sim.t,
+            swing: null,
+            st: pick ? { kind: "picklock", u: T.t + 0.5 } : T.cower ? { kind: "block", u: 1 } : null,
+            moving: !!T.moving,
+            walkT: T.walkT || 0,
+            flash: 0
+          });
+          label(T.cower ? "Motley (hiding!)" : "Motley", T.x, T.y - 112, "#ffe27a", 8);
+          if (pick) {
+            const u = Math.min(1, T.t / CFG.thief.pick);
+            ctx2.fillStyle = "rgba(0,0,0,.6)";
+            ctx2.fillRect(T.x - 14, T.y - 106, 28, 4);
+            ctx2.fillStyle = "#ffd27a";
+            ctx2.fillRect(T.x - 13, T.y - 105, Math.round(26 * u), 2);
+          }
         } else if (it.kind === "c") {
           const c = it.c, aw = CFG.weapons[c.weapon] || CFG.weapons.longsword, two = CFG.weaponClasses[aw.cls].twoHanded, L = c.look || model3d_default.enemyLook(CFG.tiers[c.tier] ? c.tier : "leather", c.seed || 1);
           drawFigure({

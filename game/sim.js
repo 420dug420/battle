@@ -92,6 +92,7 @@ export const CFG = {
     strike: { dur: 0.35, hitAt: 0.15, mult: 1.5, after: 0.0 } },
   body: { height: 1.7, radius: 0.2 },     // PLACEHOLDER: a fighter's hit capsule, metres (side view)
   spacing: { want: 0.85, min: 0.6, back: 0.75 },                 // enemies stand at 85% of their blade's reach, back off when you're closer than 60%
+  thief: { speed: 120, pick: 1.6, scare: 46, trail: 38, linger: 3 },   // Motley the harlequin thief: walks to a locked chest and picks it (1.6 s); an enemy within 46 px makes it cower and stop picking
   guardZone: { r: 46, cost: 6, boostT: 4, boost: 1.25 },          // a raised shield shelters fighters within 46 px behind or beside it; the guard hits 25% harder for 4 s after
   otg: { mult: 1.5, wake: 0.35 },                                 // hitting an enemy lying on the ground: +50% damage, and it scrambles up soon after (no endless pinning)
   enemy:  { hp: 9, san: 5, chr: 5, speed: 46, atkDmg: 2, atkDur: 1.0, atkHitAt: 0.45, atkCool: 0.8, reach: 38, engage: 1.12, move: 'cut1|sword' },   // move: the baked path its swing uses, if the client provided one
@@ -219,6 +220,7 @@ export class Sim {
     const c = this.cfg;
     this.feed = []; this.t = 0; this.nextId = 1; this.shake = 0; this.manual = this.manual || false; this.proj = [];
     this.players = [this.mkPlayer(0, null)]; this.player = this.players[0]; this.credit = null;
+    this.thief = null; this.chests = [];
     this.mode = this.mode || 'arena'; this.outcome = null; this.spawned = 0; this.allies = []; this.fallen = [];   // mode 'battle': a downed player loses the fight instead of being restored
     this.enemies = []; this.fx = []; this.texts = []; this.lvlFx = []; this.routed = 0;
     this.bounds = { left: this.cfg.arena.left, right: this.cfg.arena.right }; this.formX = null;   // the field's edges (a map can widen it) and the enemy battle line's front
@@ -342,7 +344,7 @@ export class Sim {
       if (pl.carry) { const R = this.cfg.rescue; pl.x = x0 + (pl.x - x0) * R.slow; pl.y = y0 + (pl.y - y0) * R.slow; this.carryFollow(pl); }
       if (pl.pend) this.pendStep(pl);
     }
-    this.crowdPlan(); this.formStep(dt);
+    this.crowdPlan(); this.formStep(dt); this.thiefStep(dt);
     this.useP(this.players[0]); this.credit = null;
     for (const e of this.enemies) { if (e.spark > 0) e.spark -= dt; if (e.freeze > 0) { e.freeze -= dt; e.moving = false; if (e.clashT > 0) e.clashT -= dt; continue; } this.updateEnemy(e, dt); }
     this.separate(dt); this.separatePlayers(dt);
@@ -985,6 +987,34 @@ export class Sim {
     this.text(p.x + p.face * 20, p.y - 100, 'SHIELD SLAM', '#ffd27a', 11); this.burst(p.x + p.face * 22, p.y - 50, 10, '#e8d8a8', 120); this.shake = Math.max(this.shake, 0.1);
   }
   /* ---------- the crowd: who may swing at whom this step ---------- */
+  /* Motley, the company's harlequin thief (after Dragon's Crown's Rannie): untouchable, never fights. Trails the nearest fighter; when a locked chest
+     is on the field it walks over and picks the lock. Enemies close by make it cower, so the chest only opens once you've cleared space around it. */
+  thiefStep(dt) {
+    const T = this.thief; if (!T) return; const C = this.cfg.thief;
+    for (const c of this.chests) if (c.open) c.openT = (c.openT || 0) + dt;
+    this.chests = this.chests.filter(c => !c.open || c.openT < C.linger);
+    T.moving = false; T.cower = false;
+    const lead = this.players.filter(q => q.hp > 0).sort((a, b) => Math.abs(a.x - T.x) - Math.abs(b.x - T.x))[0];
+    const ch = this.chests.find(c => !c.open);
+    const scared = this.enemies.some(e => e.state === 'alive' && !e.dummy && Math.abs(e.x - T.x) < C.scare && Math.abs(e.y - T.y) < 24);
+    let tx, ty;
+    if (ch) {
+      tx = ch.x - 16; ty = ch.y + 1;
+      if (Math.abs(T.x - tx) < 4 && Math.abs(T.y - ty) < 4) {
+        T.state = 'pick'; T.face = 1;
+        if (scared) { T.cower = true; return; }
+        T.t += dt;
+        if (T.t >= C.pick) { ch.open = true; ch.openT = 0; T.t = 0; T.state = 'follow'; this.feed.push({ t: 'chest', gold: ch.gold }); this.text(ch.x, ch.y - 44, '+' + ch.gold + ' G', '#ffd27a', 11); this.burst(ch.x, ch.y - 14, 12, '#ffd27a', 110); }
+        return;
+      }
+      T.state = 'goto';
+    } else { T.t = 0; T.state = 'follow'; if (!lead) return; tx = lead.x - (lead.face || 1) * C.trail; ty = lead.y + 8; }
+    const dx = tx - T.x, dy = ty - T.y, sp = C.speed * (T.state === 'goto' ? 1.15 : 1);
+    if (Math.abs(dx) > 3) { T.x = this.clampX(T.x + Math.sign(dx) * Math.min(Math.abs(dx), sp * dt)); T.moving = true; T.face = dx > 0 ? 1 : -1; }
+    if (Math.abs(dy) > 2) { T.y = this.clampY(T.y + Math.sign(dy) * Math.min(Math.abs(dy), sp * 0.7 * dt)); T.moving = true; }
+    if (T.moving) T.walkT = (T.walkT || 0) + dt; else if (lead) T.face = Math.sign(lead.x - T.x) || 1;
+  }
+  addChest(x, y, gold) { const c = { id: this.nextId++, x: this.clampX(x), y: this.clampY(y), gold, open: false, openT: 0 }; this.chests.push(c); return c; }
   crowdPlan() {
     const K = this.cfg.crowd, by = new Map();
     for (const e of this.enemies) {

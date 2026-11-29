@@ -376,6 +376,7 @@ const BASE_STYLES = [{ id: 'cut', name: 'Cut', hands: 0 }, { id: 'chop', name: '
 
     const list = sim.players.map(q => ({ kind: 'p', q, y: q.y })).concat(sim.enemies.map(e => ({ kind: 'e', e, y: e.y - (e.state === 'dying' ? 0.5 : 0) }))).concat(sim.allies.map(a => ({ kind: 'a', a, y: a.y - (a.state === 'dying' ? 0.5 : 0) })));
     const CA = runui && runui.campActors ? runui.campActors() : []; for (const c of CA) list.push({ kind: 'c', c, y: c.y });
+    if (sim.thief) list.push({ kind: 'thief', y: sim.thief.y }); for (const ch of sim.chests || []) list.push({ kind: 'chest', ch, y: ch.y - 1 });
     list.sort((a, b) => a.y - b.y);
     const target = (!p.swing) ? sim.findTarget(w) : sim.enemies.find(e => e.id === p.swing.target);
 
@@ -390,6 +391,21 @@ const BASE_STYLES = [{ id: 'cut', name: 'Cut', hands: 0 }, { id: 'chop', name: '
         drawFigure(Object.assign({ role: 'p', x: q.x, y: q.y, z: q.z || 0, face: q.skill && q.skill.id === 'whirlwind' ? (Math.floor(q.skill.t / 0.07) % 2 ? -q.face : q.face) : q.face, tier: lk.tier, pHead: lk.head, pBody: lk.body, pLiv: lk.liv, pMetal: lk.metal, broken: false, two: qw.twoHanded, wkind: qw.kind || 'sword', shield: !!q.shield && !qw.twoHanded,
           swing: q.swing, moving: q.moving, walkT: q.walkT, t: sim.t, flash: q.flash, flashMax: 0.2, hurt: q.hurt, hurtMax: 0.6, st: playerState(q),
           style: q.swing && q.swing.kind && q.swing.kind !== 'light' ? (((mine && !(runui && runui.active)) ? roleStyle : (q.roleStyles || {}))[q.swing.kind] || ({ heavy: 'chop', dash: qw.twoHanded ? 'lunge' : 'cut', counter: 'cut', jump: 'chop' })[q.swing.kind]) : ((q.swing && q.swing.style) || (mine ? look.style : 'cut')) }, M3.grabAtt(sim, qw.twoHanded)));
+      } else if (it.kind === 'chest') {                              // a locked chest on the field; the lid swings open when Motley gets it
+        const c = it.ch, x = Math.round(c.x), y = Math.round(c.y), fade = c.open ? Math.max(0, 1 - Math.max(0, c.openT - 2) / 1) : 1; ctx.save(); ctx.globalAlpha = fade;
+        ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(x, y + 1, 16, 4, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#3a2412'; ctx.fillRect(x - 14, y - 16, 28, 16); ctx.fillStyle = '#5a3a1e'; ctx.fillRect(x - 13, y - 15, 26, 14);
+        ctx.fillStyle = '#2a2a30'; ctx.fillRect(x - 14, y - 12, 28, 2); ctx.fillRect(x - 9, y - 16, 2, 16); ctx.fillRect(x + 7, y - 16, 2, 16);
+        if (!c.open) { ctx.fillStyle = '#3a2412'; ctx.fillRect(x - 15, y - 24, 30, 9); ctx.fillStyle = '#6a4626'; ctx.fillRect(x - 14, y - 23, 28, 7); ctx.fillStyle = '#2a2a30'; ctx.fillRect(x - 9, y - 24, 2, 9); ctx.fillRect(x + 7, y - 24, 2, 9);
+          ctx.fillStyle = '#c9a24a'; ctx.fillRect(x - 2, y - 17, 4, 5); ctx.fillStyle = '#1a1208'; ctx.fillRect(x - 1, y - 15, 2, 2); }
+        else { ctx.fillStyle = '#3a2412'; ctx.fillRect(x - 15, y - 34, 30, 6); ctx.fillStyle = '#6a4626'; ctx.fillRect(x - 14, y - 33, 28, 4); ctx.fillStyle = '#ffd27a'; ctx.fillRect(x - 11, y - 18, 22, 3); ctx.fillStyle = '#fff1b8'; ctx.fillRect(x - 6, y - 19, 3, 1); ctx.fillRect(x + 4, y - 19, 2, 1); }
+        ctx.restore();
+      } else if (it.kind === 'thief') {                              // Motley, the harlequin thief
+        const T = sim.thief, pick = T.state === 'pick' && !T.cower;
+        drawFigure({ role: 'p', cacheId: pick || T.moving || T.cower ? null : 'thief', x: T.x, y: T.y, z: 0, face: T.face, tier: 'leather', pHead: 'jester', pBody: 'jack', pLiv: 'motley', pMetal: 'steel', two: false, wkind: 'dagger', shield: false,
+          t: sim.t, swing: null, st: pick ? { kind: 'picklock', u: T.t + 0.5 } : T.cower ? { kind: 'block', u: 1 } : null, moving: !!T.moving, walkT: T.walkT || 0, flash: 0 });
+        label(T.cower ? 'Motley (hiding!)' : 'Motley', T.x, T.y - 112, '#ffe27a', 8);
+        if (pick) { const u = Math.min(1, T.t / CFG.thief.pick); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(T.x - 14, T.y - 106, 28, 4); ctx.fillStyle = '#ffd27a'; ctx.fillRect(T.x - 13, T.y - 105, Math.round(26 * u), 2); }
       } else if (it.kind === 'c') {                                  // camp life: a hireling at the fire or sparring, or a ghost of an absent fighter
         const c = it.c, aw = CFG.weapons[c.weapon] || CFG.weapons.longsword, two = CFG.weaponClasses[aw.cls].twoHanded, L = c.look || M3.enemyLook(CFG.tiers[c.tier] ? c.tier : 'leather', c.seed || 1);
         drawFigure({ role: 'p', cacheId: c.swing || c.st || c.moving ? null : 'c' + c.key, x: c.x, y: c.y, face: c.face, tier: c.look ? (CFG.tiers[c.tier] ? c.tier : 'leather') : 'leather', pHead: L.head, pBody: L.body, pLiv: L.liv || look.liv, pMetal: L.metal, two, wkind: aw.kind || 'sword', shield: !two,

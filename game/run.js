@@ -25,6 +25,7 @@ export const RUNCFG = {
   str: { dmg: 0.06 }, agi: { speed: 0.02, regen: 0.04 }, con: { hp: 4, stamina: 5 }, ldr: { perSlot: 3, strength: 0.03 }, chr: { discount: 0.02, maxDiscount: 0.5 },
   maxHirelings: 3,
   xp: { base: 20, growth: 1.35, kill: { fodder: 2, soldier: 4, tank: 9, elite: 25, knight: 45, general: 120 }, wave: 5 },
+  chest: { every: 2, gold: 6, var: 0.4 },      // a locked chest is left on the field after every 2nd wave; Motley the thief opens it for about 6 x wave gold each
   gold: { kill: { fodder: 1, soldier: 2, tank: 5, elite: 14, knight: 30, general: 90 }, wave: 3, early: 1, earlyUntil: 5 },     // wave bonus is gold x wave number; the first 5 waves pay 1 x wave
   exitEvery: 5, deepBonus: 0.25,                       // leaving at wave 5, 10, 15 ... pays 1 + 0.25 per stage after the first
   waveHp: 0.06, between: 2.5, spawnGap: 0.45, maxAlive: 8, maxAlivePerWave: 1, healBetween: 0.25,
@@ -305,7 +306,7 @@ export class Run {
   }
   enterCamp() {
     const sim = this.sim; this.phase = 'camp'; this.applyMap(); this.phase = 'camp'; this.wave = 0; this.banner = null; this.queue = []; this.timer = 0; this.voteAt = 0; sim.mode = 'arena'; sim.manual = true;     // back in camp, nothing of the last run carries over: the next one starts at wave 1
-    sim.clearEnemies(); sim.clearAllies(); sim.proj = [];
+    sim.clearEnemies(); sim.clearAllies(); sim.proj = []; sim.thief = null; sim.chests = [];
     this.members.forEach((m, k) => { const q = this.pl(m); q.x = 330 + k * 26; q.y = 282; q.swing = null; q.air = false; q.z = 0; q.grab = null; m.ready = false; m.vote = null; m.acked = false; m.result = null; this.applyBuild(false, m); });
     this.spawnDummy();
   }
@@ -340,6 +341,7 @@ export class Run {
     m.build.hirelings.forEach((h, i) => { const a = sim.spawnAlly(Object.assign({}, h, { index: i, owner: m.pid })); if (q) { a.x = sim.clampX(q.x - 34 - i * 30); } });
   }
   startWave(n) {
+    if (!this.sim.thief) { const lead = this.pl(this.me) || this.sim.players[0]; this.sim.thief = { x: (lead ? lead.x : 300) - 40, y: lead ? lead.y + 8 : 290, face: 1, state: 'follow', t: 0, walkT: 0, moving: false, cower: false }; }   // Motley joins every run
     this.banner = { text: 'WAVE ' + n, at: this.sim.t }; this.wave = n; this.phase = 'wave'; this.queue = wavePlan(n); this.spawnT = 0.5; this.waveKills = 0;
     const M = MAPS[this.map] || {};
     if (M.line) {                                                    // the battle line forms up at the far edge all at once; the heavies follow behind it
@@ -366,6 +368,7 @@ export class Run {
     for (const m of this.members) { const q = this.pl(m), t = this.tierOf(m); m.peak = Math.max(m.peak || 0, t); if (q) q.awe = t >= 4 ? 1 : t >= 3 ? 0.5 : 0; }   // a high style rank makes enemies balk
     for (const f of feed) {
       const who = f.pid != null ? [this.byPid(f.pid)].filter(Boolean) : (f.t === 'kill' ? this.members : [this.me]);
+      if (f.t === 'chest') { for (const m of this.members) m.gold += Math.round(f.gold * this.goldMult(m)); continue; }   // everyone in the party gets the chest's gold
       if (f.t === 'kill') { for (const m of who) this.onKill(m, f, who.length); }
       else if (f.t === 'hit') { for (const m of who) this.onHit(m, f.move); }
       else if (f.t === 'hurt') { for (const m of who) { m.rank.score = 0; m.rank.last = ''; this.train(m, 'hurt'); this.syncRank(m); } }
@@ -434,6 +437,10 @@ export class Run {
       applyCmd(sim, { t: 'set', p: i, stamina: q.staminaMax }); m.down = false;
     }
     this.spawnAllies();                                // fallen hirelings return, no penalty
+    if (this.wave % R.chest.every === 0) {             // a locked chest left on the field for Motley to pick
+      const B = sim.bounds, x = B.left + 80 + this.rng() * Math.max(40, B.right - B.left - 160), y = CFG.band.top + 10 + this.rng() * (CFG.band.bottom - CFG.band.top - 20);
+      sim.addChest(x, y, Math.max(1, Math.round(R.chest.gold * this.wave * (1 - R.chest.var / 2 + this.rng() * R.chest.var)))); this.say('A chest! Motley is on it.');
+    }
     if (this.wave % R.exitEvery === 0) { this.phase = 'vote'; this.voteAt = sim.t + R.voteSecs; for (const m of this.members) m.vote = null; this.say('Leave, or press on?'); }
     else { this.phase = 'between'; this.timer = R.between; }
   }

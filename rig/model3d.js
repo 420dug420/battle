@@ -73,6 +73,11 @@ function addSword(wg, two, big, handle, kind) {
     }
     g._gripTop = 0.04; g._len = L; g._two = false; g._kind = kind; return g;
   }
+  if (kind === 'dagger') {                                                                      // the thief's knife: short grip, small guard, a narrow blade
+    box(0.03, 0.1, 0.03, '#3a2a1c', g, 0, -0.01, 0); box(0.12, 0.024, 0.04, '#c9a24a', g, 0, -0.07, 0);
+    box(0.045, 0.2, 0.026, W, g, 0, -0.18, 0); box(0.024, 0.06, 0.02, W, g, 0, -0.31, 0);
+    g._tipY = -0.34; g._gripTop = 0.04; g._len = 0.3; g._two = false; g._kind = kind; return g;
+  }
   if (kind === 'spear') {                                                                       // two-handed: long shaft carried through the grip, leaf head at the tip
     const L = 1.55, y0 = 0.3;
     box(0.032, L + 0.35, 0.032, WOOD, g, 0, y0 - L / 2 + 0.17, 0);                              // shaft runs past the hand both ways
@@ -135,7 +140,7 @@ const METALS = {
 const LIVERIES = {
   red: { label: 'Company red', c: ['#b8352f', '#e0c27a'] }, violet: { label: 'Violet', c: ['#6b4fa8', '#d7d0e6'] }, azure: { label: 'Azure and cream', c: ['#2c4a8c', '#e9e3d0'] },
   green: { label: 'Green and silver', c: ['#2f5a35', '#d9dde3'] }, black: { label: 'Black and gold', c: ['#1d1d22', '#c9a24a'] }, white: { label: 'White and black', c: ['#efeadb', '#17171a'] },
-  gold: { label: 'Gold and blue', c: ['#d9b24a', '#2c4a8c'] }, ash: { label: 'Ash grey', c: ['#6b6f78', '#d9dde3'] }
+  gold: { label: 'Gold and blue', c: ['#d9b24a', '#2c4a8c'] }, motley: { label: 'Harlequin motley', c: ['#e8c22a', '#1c1a22'] }, ash: { label: 'Ash grey', c: ['#6b6f78', '#d9dde3'] }
 };
 const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
 const flankU = fn => { fn(.22); fn(.78); };
@@ -222,6 +227,13 @@ const tunicMat = (A, B, logo) => mat('tunic' + A + B + (logo ? 'L' + logo.ver : 
 const tunicSkirt = (k, lo, logo) => loft(ringsOf([[lo, .24, .17], [lo + .12, .225, .155], [-.1, .205, .135], [.06, .19, .118], [.3, .205, .126], [.5, .2, .12], [.57, .15, .1]]), 16, tunicMat(k.A, k.B, logo), k.P, 0, 0, 0, lo, .57);
 const sleeves = (k, m, long) => k.bothArms(a => { tube(a.sg, -.02, -.29, .068, .058, m, 10); if (long) tube(a.eg, -.01, -.19, .054, .046, m, 10); });
 HEADS.bare = { label: 'Bare head', f: k => { } };
+HEADS.jester = { label: "Jester's cap", f: k => {                     // the harlequin's cap: a close cap in the two motley colours, two floppy horns, a bell on each tip
+  const { H } = k, A = k.A || '#e8c22a', B = k.B || '#1c1a22', mA = mat('jA' + A, () => cloth(A)), mB = mat('jB' + B, () => cloth(B));
+  dome(H, 0, .1, .018, .106, .126, .14, mA);
+  dome(H, -.05, .19, 0, .042, .046, .21, mA, 0, 1.15); dome(H, .05, .19, 0, .042, .046, .21, mB, 0, -1.15);
+  box(.04, .04, .04, '#f0d36a', H, -.265, .29, 0); box(.04, .04, .04, '#f0d36a', H, .265, .29, 0);
+  box(.22, .022, .028, B, H, 0, .105, .11);
+} };
 HEADS.cap = { label: 'Arming cap', f: k => { const { H } = k, m = mat('cap' + k.B, () => quilt(shade(k.B, -.15), shade(k.B, -.45)));
   loft(ringsOf([[.06, .104, .126], [.16, .106, .128], [.23, .088, .108], [.27, .05, .062], [.285, .006, .008]]), 14, m, H, 0, 0, 0, .06, .285);
   for (const s of [-1, 1]) box(.012, .1, .05, shade(k.B, -.15), H, s * .1, .05, .04); } };
@@ -652,6 +664,7 @@ const STATE_POSE = {
   secondwind: P({ w: 1, py: -0.01, pel: [-8, 6, 0], head: [-16, 0], hand: [-0.3, -0.1, 0.1], blade: [0, -0.6, 0.6], far: [0.24, 0.1, 0.1], legN: [-8, 0, 10, 0, 0], legF: [8, 0, 10, 0, 0] }),        // chest out, head back, a breath
   whirl:  P({ w: 1, py: -0.06, pel: [10, -60, 0], head: [4, 0], hand: [0.1, 0.42, 0.5], blade: [0, 0.05, 1], far: [0.34, 0.4, -0.3], legN: [-30, 0, 44, 0, 0], legF: [26, 0, 40, 0, 0] }),            // blade held out flat for the spin
   hookthrow: P({ w: 1, py: -0.03, pel: [14, -30, 0], head: [-2, 0], hand: [-0.2, 0.3, -0.1], blade: [0, 0.8, -0.5], far: [0.2, 0.58, 0.7], legN: [-40, 0, 50, 0, 0], legF: [34, 0, 38, 0, 0] }),    // the off hand flung forward with the rope
+  picklock: P({ w: 1, py: -0.2, pel: [24, 0, 0], head: [22, 0], hand: [0.02, 0.06, 0.34], blade: [0, -0.4, 0.8], far: [0.08, 0.08, 0.36], legN: [-70, 0, 110, 0, 0], legF: [10, 0, 120, 0, 0] }),   // crouched at a lock, both hands working it
   shoot:  P({ w: 1, py: -0.01, pel: [6, -4, 0], head: [-2, 0], hand: [0, 0.55, 0.62], blade: [0, 0.3, 1], far: [0.1, 0.45, 0.58], legN: [-30, 0, 38, 0, 0], legF: [26, 0, 32, 0, 0] }),
 };
 const STATE_TWO = { two: true, grip: 0.12 };
@@ -667,7 +680,7 @@ M3.statePose = function (f) {
   let a = STATE_POSE[k]; if (!a) return null;
   if (f.two) a = Object.assign({}, a, STATE_TWO, { hand: [0, a.hand[1] - 0.2, a.hand[2] - 0.05] });
   const idle = f.two ? KEYS.idleTwo[0] : KEYS.idle1[0];
-  if (k === 'block' || k === 'shieldup' || k === 'dash') return lerpP(idle, a, Math.min(1, (k !== 'dash' ? (st.u || 0) * 14 : u * 6) + 0.2));
+  if (k === 'block' || k === 'shieldup' || k === 'dash' || k === 'picklock') return lerpP(idle, a, Math.min(1, (k !== 'dash' ? (st.u || 0) * 14 : u * 6) + 0.2));
   return lerpP(idle, a, env(u));
 };
 
@@ -909,7 +922,7 @@ M3.registerAnim = function (def) {
     for (const k of ks) add(k, k.f);
     if (T[0] > 0) { keys.unshift(M3.buildPose(ks[0], two)); T.unshift(0); }
     keys.push(M3.buildPose(ks[0], two)); T.push(L);
-    CLOOP[typ + (two ? 2 : 1)] = { keys, T, len: L, period: def.loop || ({ idle: 3, shieldup: 1.2, launched: 1, block: 1.2, stun: 1.333 })[typ] || 0.55 };
+    CLOOP[typ + (two ? 2 : 1)] = { keys, T, len: L, period: def.loop || ({ idle: 3, shieldup: 1.2, launched: 1, block: 1.2, stun: 1.333, picklock: 1 })[typ] || 0.55 };
   }
   return true;
 };

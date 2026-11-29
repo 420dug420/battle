@@ -29,6 +29,8 @@ export function packSnap(sim, run, tick, texts) {
     enemies: sim.enemies.map(e => Object.assign(pickR(e, E_KEYS, r1), { jug: JUG(e.jug), atk: e.atk ? pickR(e.atk, ['t', 'dur', 'hitAt', 'heavy', 'hit'], r2) : null, fly: e.fly ? { vx: r1(e.fly.vx || 0), vz: r1(e.fly.vz || 0), fr: !!e.fly.fr } : null })),
     allies: sim.allies.map(a => Object.assign(pickR(a, A_KEYS, r1), { atk: a.atk ? { t: r2(a.atk.t) } : null })),
     proj: sim.proj.map(q => ({ x: r1(q.x), y: r1(q.y), vx: r1(q.vx), vy: r1(q.vy) })),
+    thief: sim.thief ? { x: r1(sim.thief.x), y: r1(sim.thief.y), face: sim.thief.face, state: sim.thief.state, t: r2(sim.thief.t), walkT: r2(sim.thief.walkT || 0), moving: !!sim.thief.moving, cower: !!sim.thief.cower } : null,
+    chests: (sim.chests || []).slice(0, 6).map(c => ({ id: c.id, x: r1(c.x), y: r1(c.y), open: !!c.open, openT: r2(c.openT || 0), gold: c.gold })),
     bounds: sim.bounds, view: sim.view || null, formX: sim.formX == null ? null : r1(sim.formX),
     texts: texts || [], lvl: (sim.lvlFx || []).map(L => ({ pid: L.pid, t: r2(L.t), max: L.max })),
     run: { phase: run.phase, wave: run.wave, left: run.queue.length + run.alive(), banner: run.banner, msgs: run.msgs.slice(-3), voteIn: run.phase === 'vote' ? Math.max(0, r1(run.voteAt - sim.t)) : 0, runN: run.runN || 0,
@@ -36,6 +38,8 @@ export function packSnap(sim, run, tick, texts) {
   };
 }
 export function applySnap(sim, m, myPid) {
+  { const T = m.thief; sim.thief = T && isFinite(+T.x) ? { x: +T.x, y: +T.y || 280, face: T.face < 0 ? -1 : 1, state: ['follow', 'goto', 'pick'].includes(T.state) ? T.state : 'follow', t: Math.min(9, +T.t || 0), walkT: +T.walkT || 0, moving: !!T.moving, cower: !!T.cower } : null;
+    sim.chests = Array.isArray(m.chests) ? m.chests.slice(0, 6).filter(c => isFinite(+c.x)).map(c => ({ id: +c.id || 0, x: +c.x, y: +c.y || 280, open: !!c.open, openT: Math.min(9, +c.openT || 0), gold: Math.min(99999, +c.gold || 0) })) : []; }   // the thief and chests, drawn as the host has them
   if (m.bounds) sim.bounds = { left: +m.bounds.left || 24, right: Math.min(2000, +m.bounds.right || 616) }; sim.view = m.view && +m.view.z > 0.3 && +m.view.z <= 1 ? { z: +m.view.z, oy: +m.view.oy || 0 } : null;
   sim.t = +m.time || 0; sim.shake = +m.shake || 0; sim.mode = m.mode === 'battle' || m.mode === 'run' ? m.mode : 'arena';
   const old = new Map(sim.players.map(q => [q.pid, q]));
