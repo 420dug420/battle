@@ -338,13 +338,13 @@ if (HT.outfits && !HT.outfits.some(o => o.name === 'Harlequin')) HT.outfits.push
 const HARLEQUIN_OUTFIT = HT.outfits ? HT.outfits.findIndex(o => o.name === 'Harlequin') : 0;
 BODIES.twopiece = { label: 'Yellow two-piece', f: k => {               // Dragon's Crown Sorceress-style proportions: tall and slender, a full bust, a narrow waist and wide hips
   const { P } = k, Y = '#e8c22a', ym = mat('twoY', () => cloth(Y, '#c9a24a')), sk = mat('twoSkin', () => TX(16, 16, T => { T.fill(HARLEQUIN_SKIN); T.speckle(60, ['#000', '#fff'], .02, .05, 1); }));
-  loft(ringsOf([[-.04, .2, .13], [.03, .215, .14], [.1, .19, .125], [.2, .15, .1]]), 14, sk, P, 0, 0, 0, -.04, .2);          // hips flaring out under a narrow waist
-  dome(P, -.07, .38, .085, .085, .078, .1, sk, Math.PI / 2); dome(P, .07, .38, .085, .085, .078, .1, sk, Math.PI / 2);      // the bust
-  dome(P, -.07, .38, .09, .08, .074, .1, ym, Math.PI / 2); dome(P, .07, .38, .09, .08, .074, .1, ym, Math.PI / 2);          // the top over it
-  box(.014, .018, .014, '#d8d8de', P, 0, .385, .16);                                                                         // the ring between
+  loft(ringsOf([[-.05, .22, .15], [.03, .25, .16], [.11, .21, .14], [.21, .15, .1]]), 14, sk, P, 0, 0, 0, -.05, .21);          // hips flaring out under a narrow waist
+  dome(P, -.075, .37, .08, .115, .1, .17, sk, Math.PI / 2); dome(P, .075, .37, .08, .115, .1, .17, sk, Math.PI / 2);      // the bust
+  dome(P, -.075, .37, .17, .09, .08, .095, ym, Math.PI / 2); dome(P, .075, .37, .17, .09, .08, .095, ym, Math.PI / 2);          // the top over it
+  box(.016, .02, .016, '#d8d8de', P, 0, .37, .25);                                                                         // the ring between
   box(.012, .19, .012, Y, P, -.07, .52, .05); box(.012, .19, .012, Y, P, .07, .52, .05);                                   // halter straps
   loft(ringsOf([[.36, .17, .112], [.38, .17, .112]]), 12, ym, P, 0, 0, 0, .36, .38);                                        // band round the back
-  loft(ringsOf([[-.01, .216, .144], [.05, .218, .145]]), 14, ym, P, 0, 0, 0, -.01, .05);                                   // the bottom, on the hips
+  loft(ringsOf([[-.03, .232, .158], [.02, .262, .172], [.06, .258, .17]]), 14, ym, P, 0, 0, 0, -.03, .06);                                   // the bottom, on the hips
 } };
 const BODYCFG = { twopiece: 'harlequin', coatplates: 'mail', furmantle: 'leather', scale: 'mail', robe: 'leather', quilted: 'leather', jack: 'leather', tunic: 'leather', jerkin: 'leather', mail: 'mail', brigandine: 'mail', lamellar: 'mail', haubergeon: 'mail', mailjerkin: 'mail' };
 function dressMedieval(rig, role, tier, broken, lo) {
@@ -422,7 +422,7 @@ M3.getRig = function (role, f) {
     const shc = livId ? LIVERIES[livId].c[0] : (SHIELDCOL[tier] || '#9aa2ac');
     r = M3.make(key, cfg, { role: role, tier: tier, look: lo, broken: broken, two: two, kind: wk, big: two, handle: role === 'p' ? 0.22 : 0.14, shield: sh && !two ? shc : null });
     if (role === 'e') r.g.scale.x = -1;                        // enemies carry the shield on the camera side
-    if (bodyId === 'twopiece') r.g.scale.set(0.94, 1.08, 0.94);       // Motley: taller and slighter than the fighters
+    if (bodyId === 'twopiece') r.g.scale.set(0.9, 1.12, 0.9);       // Motley: taller and slighter than the fighters
     r.key = key;
   }
   return r;
@@ -702,6 +702,7 @@ const env = u => u < 0.25 ? u / 0.25 : Math.max(0, 1 - (u - 0.25) / 0.75);      
 M3.statePose = function (f) {
   const st = f.st, two = f.two ? 2 : 1, k = st.kind, u = Math.max(0, Math.min(1, st.u || 0));
   if (k === 'launched') { const LL = CLOOP['launched' + two]; if (LL) return loopSample(LL, st.u || 0); return sample(KEYS.wounded, ((f.t || 0) * 2.2) % 2, true); }   // juggled: flailing in the air
+  if (k === 'strut') { const LS = CLOOP['strut' + two]; return LS ? loopSample(LS, st.u || 0) : null; }                                         // Motley's walk: a made one, or the plain walk with a hip sway added in pose
   if (k === 'carry') { const LC = CLOOP['carry' + two]; return LC ? loopSample(LC, st.u || 0) : null; }                                         // carrying a downed ally: plain walk unless one is made
   if (k === 'stun') { const LS = CLOOP['stun' + two]; return LS ? loopSample(LS, f.t || 0) : sample(KEYS.wounded, ((f.t || 0) * 1.5) % 2, true); }
   const C = ONE[k + two];
@@ -770,14 +771,18 @@ M3.pose = function (role, f) {
     // legs from the humantest run; the weapon hand rides forward
     HT.locomotion.wW = 0; HT.locomotion.wR = 1; HT.character.walk = 2; HT.locomotion.ph = (f.walkT || 0) * 12;
     const wp = HT.locomotion.ph; p = P({ hand: [f.two ? -0.14 : -0.2, (f.two ? 0.16 : 0.3) + 0.025 * Math.sin(wp * 2 - 0.6), (f.two ? 0.26 : 0.32) + 0.04 * Math.sin(wp - 0.4)], blade: [0, (f.two ? 0.55 : 0.2) + 0.18 * Math.sin(wp * 2 - 1.2), 1], far: [0.22, 0.12 + 0.03 * Math.sin(wp * 2), 0.14 - 0.1 * Math.sin(wp)], two: !!f.two, grip: 0.12 });
-    M3.lastP = p; applyRun(rig, p); groundLock(rig); return rig;
+    M3.lastP = p; applyRun(rig, p); strutSway(rig, f); groundLock(rig); return rig;
   } else {
     { const ci = CLOOP['idle' + (f.two ? 2 : 1)]; p = ci ? loopSample(ci, f.t || 0) : sample(f.two ? KEYS.idleTwo : KEYS.idle, (f.t * 0.8) % 4, true); }
   }
   M3.lastP = p;
-  applyPose(rig, p, aux); groundLock(rig, aux.lift || 0);
+  applyPose(rig, p, aux); if (f.moving && f.st && f.st.kind === 'strut' && !CLOOP['strut' + (f.two ? 2 : 1)]) strutSway(rig, f); groundLock(rig, aux.lift || 0);
   return rig;
 };
+function strutSway(rig, f) {                                          // Motley's catwalk: hips roll and swing with each step, shoulders counter
+  if (!(f.st && f.st.kind === 'strut') || CLOOP['strut' + (f.two ? 2 : 1)]) return; const w = (f.walkT || 0) * 12;
+  rig.pelvis.rotation.z += 0.16 * Math.sin(w); rig.pelvis.rotation.y += 0.22 * Math.sin(w); if (rig.headG) rig.headG.rotation.z -= 0.08 * Math.sin(w);
+}
 /* ---- grabbing: the grabber's moves and where the victim hangs ----
    grab (reach, then held), throw, slam and strike are one-shot animations like attacks, each with a contact frame.
    Their keys may also carry the victim's place: vz forward of the grip (m), vy height (m), vr tilt (degrees). */
@@ -952,7 +957,7 @@ M3.registerAnim = function (def) {
     for (const k of ks) add(k, k.f);
     if (T[0] > 0) { keys.unshift(M3.buildPose(ks[0], two)); T.unshift(0); }
     keys.push(M3.buildPose(ks[0], two)); T.push(L);
-    CLOOP[typ + (two ? 2 : 1)] = { keys, T, len: L, period: def.loop || ({ idle: 3, shieldup: 1.2, launched: 1, block: 1.2, stun: 1.333, picklock: 1 })[typ] || 0.55 };
+    CLOOP[typ + (two ? 2 : 1)] = { keys, T, len: L, period: def.loop || ({ idle: 3, shieldup: 1.2, launched: 1, block: 1.2, stun: 1.333, picklock: 1, strut: 0.55 })[typ] || 0.55 };
   }
   return true;
 };

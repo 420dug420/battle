@@ -15094,16 +15094,16 @@ void main(){
       T.fill(HARLEQUIN_SKIN);
       T.speckle(60, ["#000", "#fff"], 0.02, 0.05, 1);
     }));
-    loft(ringsOf([[-0.04, 0.2, 0.13], [0.03, 0.215, 0.14], [0.1, 0.19, 0.125], [0.2, 0.15, 0.1]]), 14, sk, P3, 0, 0, 0, -0.04, 0.2);
-    dome(P3, -0.07, 0.38, 0.085, 0.085, 0.078, 0.1, sk, Math.PI / 2);
-    dome(P3, 0.07, 0.38, 0.085, 0.085, 0.078, 0.1, sk, Math.PI / 2);
-    dome(P3, -0.07, 0.38, 0.09, 0.08, 0.074, 0.1, ym2, Math.PI / 2);
-    dome(P3, 0.07, 0.38, 0.09, 0.08, 0.074, 0.1, ym2, Math.PI / 2);
-    box(0.014, 0.018, 0.014, "#d8d8de", P3, 0, 0.385, 0.16);
+    loft(ringsOf([[-0.05, 0.22, 0.15], [0.03, 0.25, 0.16], [0.11, 0.21, 0.14], [0.21, 0.15, 0.1]]), 14, sk, P3, 0, 0, 0, -0.05, 0.21);
+    dome(P3, -0.075, 0.37, 0.08, 0.115, 0.1, 0.17, sk, Math.PI / 2);
+    dome(P3, 0.075, 0.37, 0.08, 0.115, 0.1, 0.17, sk, Math.PI / 2);
+    dome(P3, -0.075, 0.37, 0.17, 0.09, 0.08, 0.095, ym2, Math.PI / 2);
+    dome(P3, 0.075, 0.37, 0.17, 0.09, 0.08, 0.095, ym2, Math.PI / 2);
+    box(0.016, 0.02, 0.016, "#d8d8de", P3, 0, 0.37, 0.25);
     box(0.012, 0.19, 0.012, Y, P3, -0.07, 0.52, 0.05);
     box(0.012, 0.19, 0.012, Y, P3, 0.07, 0.52, 0.05);
     loft(ringsOf([[0.36, 0.17, 0.112], [0.38, 0.17, 0.112]]), 12, ym2, P3, 0, 0, 0, 0.36, 0.38);
-    loft(ringsOf([[-0.01, 0.216, 0.144], [0.05, 0.218, 0.145]]), 14, ym2, P3, 0, 0, 0, -0.01, 0.05);
+    loft(ringsOf([[-0.03, 0.232, 0.158], [0.02, 0.262, 0.172], [0.06, 0.258, 0.17]]), 14, ym2, P3, 0, 0, 0, -0.03, 0.06);
   } };
   var BODYCFG = { twopiece: "harlequin", coatplates: "mail", furmantle: "leather", scale: "mail", robe: "leather", quilted: "leather", jack: "leather", tunic: "leather", jerkin: "leather", mail: "mail", brigandine: "mail", lamellar: "mail", haubergeon: "mail", mailjerkin: "mail" };
   function dressMedieval(rig, role, tier, broken, lo2) {
@@ -15234,7 +15234,7 @@ void main(){
       const shc = livId ? LIVERIES[livId].c[0] : SHIELDCOL[tier] || "#9aa2ac";
       r = M3.make(key, cfg, { role, tier, look: lo2, broken, two, kind: wk, big: two, handle: role === "p" ? 0.22 : 0.14, shield: sh2 && !two ? shc : null });
       if (role === "e") r.g.scale.x = -1;
-      if (bodyId === "twopiece") r.g.scale.set(0.94, 1.08, 0.94);
+      if (bodyId === "twopiece") r.g.scale.set(0.9, 1.12, 0.9);
       r.key = key;
     }
     return r;
@@ -15580,6 +15580,10 @@ void main(){
       if (LL) return loopSample(LL, st.u || 0);
       return sample(KEYS.wounded, (f.t || 0) * 2.2 % 2, true);
     }
+    if (k === "strut") {
+      const LS = CLOOP["strut" + two];
+      return LS ? loopSample(LS, st.u || 0) : null;
+    }
     if (k === "carry") {
       const LC = CLOOP["carry" + two];
       return LC ? loopSample(LC, st.u || 0) : null;
@@ -15670,6 +15674,7 @@ void main(){
       p = P({ hand: [f.two ? -0.14 : -0.2, (f.two ? 0.16 : 0.3) + 0.025 * Math.sin(wp2 * 2 - 0.6), (f.two ? 0.26 : 0.32) + 0.04 * Math.sin(wp2 - 0.4)], blade: [0, (f.two ? 0.55 : 0.2) + 0.18 * Math.sin(wp2 * 2 - 1.2), 1], far: [0.22, 0.12 + 0.03 * Math.sin(wp2 * 2), 0.14 - 0.1 * Math.sin(wp2)], two: !!f.two, grip: 0.12 });
       M3.lastP = p;
       applyRun(rig, p);
+      strutSway(rig, f);
       groundLock(rig);
       return rig;
     } else {
@@ -15680,9 +15685,17 @@ void main(){
     }
     M3.lastP = p;
     applyPose(rig, p, aux);
+    if (f.moving && f.st && f.st.kind === "strut" && !CLOOP["strut" + (f.two ? 2 : 1)]) strutSway(rig, f);
     groundLock(rig, aux.lift || 0);
     return rig;
   };
+  function strutSway(rig, f) {
+    if (!(f.st && f.st.kind === "strut") || CLOOP["strut" + (f.two ? 2 : 1)]) return;
+    const w = (f.walkT || 0) * 12;
+    rig.pelvis.rotation.z += 0.16 * Math.sin(w);
+    rig.pelvis.rotation.y += 0.22 * Math.sin(w);
+    if (rig.headG) rig.headG.rotation.z -= 0.08 * Math.sin(w);
+  }
   var GRAB_FALLBACK = { strike: "lunge", slam: "chop", throw: "cut" };
   var grabTau = (A, g) => {
     const c = A.c == null ? A.len * 0.5 : A.c, hu2 = g.hu || 0.5;
@@ -15996,7 +16009,7 @@ void main(){
       }
       keys.push(M3.buildPose(ks2[0], two));
       T.push(L);
-      CLOOP[typ + (two ? 2 : 1)] = { keys, T, len: L, period: def.loop || { idle: 3, shieldup: 1.2, launched: 1, block: 1.2, stun: 1.333, picklock: 1 }[typ] || 0.55 };
+      CLOOP[typ + (two ? 2 : 1)] = { keys, T, len: L, period: def.loop || { idle: 3, shieldup: 1.2, launched: 1, block: 1.2, stun: 1.333, picklock: 1, strut: 0.55 }[typ] || 0.55 };
     }
     return true;
   };
@@ -31836,7 +31849,7 @@ void main(){
             shield: false,
             t: sim.t,
             swing: null,
-            st: pick ? { kind: "picklock", u: T.t + 0.5 } : T.cower ? { kind: "block", u: 1 } : null,
+            st: pick ? { kind: "picklock", u: T.t + 0.5 } : T.cower ? { kind: "block", u: 1 } : T.moving ? { kind: "strut", u: (T.walkT || 0) * 12 / (2 * Math.PI) * 0.55 } : null,
             moving: !!T.moving,
             walkT: T.walkT || 0,
             flash: 0

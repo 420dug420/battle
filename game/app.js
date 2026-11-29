@@ -403,7 +403,7 @@ const BASE_STYLES = [{ id: 'cut', name: 'Cut', hands: 0 }, { id: 'chop', name: '
       } else if (it.kind === 'thief') {                              // Motley, the harlequin thief
         const T = sim.thief, pick = T.state === 'pick' && !T.cower;
         drawFigure({ role: 'p', cacheId: pick || T.moving || T.cower ? null : 'thief', x: T.x, y: T.y, z: 0, face: T.face, tier: 'leather', pHead: 'harlequin', pBody: 'twopiece', pLiv: 'harlequin', pMetal: 'steel', two: false, wkind: 'dagger', shield: false,
-          t: sim.t, swing: null, st: pick ? { kind: 'picklock', u: T.t + 0.5 } : T.cower ? { kind: 'block', u: 1 } : null, moving: !!T.moving, walkT: T.walkT || 0, flash: 0 });
+          t: sim.t, swing: null, st: pick ? { kind: 'picklock', u: T.t + 0.5 } : T.cower ? { kind: 'block', u: 1 } : T.moving ? { kind: 'strut', u: (T.walkT || 0) * 12 / (2 * Math.PI) * 0.55 } : null, moving: !!T.moving, walkT: T.walkT || 0, flash: 0 });
         label(T.cower ? 'Motley (hiding!)' : 'Motley', T.x, T.y - 112, '#ffe27a', 8);
         if (pick) { const u = Math.min(1, T.t / CFG.thief.pick); ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(T.x - 14, T.y - 106, 28, 4); ctx.fillStyle = '#ffd27a'; ctx.fillRect(T.x - 13, T.y - 105, Math.round(26 * u), 2); }
       } else if (it.kind === 'c') {                                  // camp life: a hireling at the fire or sparring, or a ghost of an absent fighter
