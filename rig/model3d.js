@@ -336,13 +336,15 @@ const ARMOR_PRESETS = {
 const HARLEQUIN_SKIN = '#c99c84';
 if (HT.outfits && !HT.outfits.some(o => o.name === 'Harlequin')) HT.outfits.push({ name: 'Harlequin', coat: HARLEQUIN_SKIN, lining: HARLEQUIN_SKIN, shirt: HARLEQUIN_SKIN, pants: HARLEQUIN_SKIN, boots: '#c9a24a', gloves: HARLEQUIN_SKIN, glove: 0, bootH: .04, skirt: false, collar: false, pads: false, sleeves: 'short' });
 const HARLEQUIN_OUTFIT = HT.outfits ? HT.outfits.findIndex(o => o.name === 'Harlequin') : 0;
-BODIES.twopiece = { label: 'Yellow two-piece', f: k => {
-  const { P } = k, Y = '#e8c22a', ym = mat('twoY', () => cloth(Y, '#c9a24a'));
-  dome(P, -.062, .4, .1, .056, .05, .055, ym, Math.PI / 2); dome(P, .062, .4, .1, .056, .05, .055, ym, Math.PI / 2);   // the top
-  box(.012, .015, .012, '#d8d8de', P, 0, .4, .14);                                                                      // the ring between
-  box(.012, .17, .012, Y, P, -.07, .5, .06); box(.012, .17, .012, Y, P, .07, .5, .06);                                // halter straps
-  loft(ringsOf([[.37, .168, .11], [.39, .168, .11]]), 12, ym, P, 0, 0, 0, .37, .39);                                    // band round the back
-  loft(ringsOf([[0, .186, .118], [.06, .182, .114]]), 12, ym, P, 0, 0, 0, 0, .06);                                      // the bottom
+BODIES.twopiece = { label: 'Yellow two-piece', f: k => {               // Dragon's Crown Sorceress-style proportions: tall and slender, a full bust, a narrow waist and wide hips
+  const { P } = k, Y = '#e8c22a', ym = mat('twoY', () => cloth(Y, '#c9a24a')), sk = mat('twoSkin', () => TX(16, 16, T => { T.fill(HARLEQUIN_SKIN); T.speckle(60, ['#000', '#fff'], .02, .05, 1); }));
+  loft(ringsOf([[-.04, .2, .13], [.03, .215, .14], [.1, .19, .125], [.2, .15, .1]]), 14, sk, P, 0, 0, 0, -.04, .2);          // hips flaring out under a narrow waist
+  dome(P, -.07, .38, .085, .085, .078, .1, sk, Math.PI / 2); dome(P, .07, .38, .085, .085, .078, .1, sk, Math.PI / 2);      // the bust
+  dome(P, -.07, .38, .09, .08, .074, .1, ym, Math.PI / 2); dome(P, .07, .38, .09, .08, .074, .1, ym, Math.PI / 2);          // the top over it
+  box(.014, .018, .014, '#d8d8de', P, 0, .385, .16);                                                                         // the ring between
+  box(.012, .19, .012, Y, P, -.07, .52, .05); box(.012, .19, .012, Y, P, .07, .52, .05);                                   // halter straps
+  loft(ringsOf([[.36, .17, .112], [.38, .17, .112]]), 12, ym, P, 0, 0, 0, .36, .38);                                        // band round the back
+  loft(ringsOf([[-.01, .216, .144], [.05, .218, .145]]), 14, ym, P, 0, 0, 0, -.01, .05);                                   // the bottom, on the hips
 } };
 const BODYCFG = { twopiece: 'harlequin', coatplates: 'mail', furmantle: 'leather', scale: 'mail', robe: 'leather', quilted: 'leather', jack: 'leather', tunic: 'leather', jerkin: 'leather', mail: 'mail', brigandine: 'mail', lamellar: 'mail', haubergeon: 'mail', mailjerkin: 'mail' };
 function dressMedieval(rig, role, tier, broken, lo) {
@@ -420,6 +422,7 @@ M3.getRig = function (role, f) {
     const shc = livId ? LIVERIES[livId].c[0] : (SHIELDCOL[tier] || '#9aa2ac');
     r = M3.make(key, cfg, { role: role, tier: tier, look: lo, broken: broken, two: two, kind: wk, big: two, handle: role === 'p' ? 0.22 : 0.14, shield: sh && !two ? shc : null });
     if (role === 'e') r.g.scale.x = -1;                        // enemies carry the shield on the camera side
+    if (bodyId === 'twopiece') r.g.scale.set(0.94, 1.08, 0.94);       // Motley: taller and slighter than the fighters
     r.key = key;
   }
   return r;
