@@ -49,3 +49,13 @@ Every new pose or motion ships with its Animator setup (see CLAUDE.md).
 - Battlefield: the knight has a fixed greathelm look, the general a crested helm and gilded armor. On line maps hirelings hold a rank just ahead of the nearest player until an enemy is within 130 px.
 - Difficulty check (crude bot that can't parry, leather armor): level 1 solo dies on wave 3; level 6 with 2 hirelings dies on waves 5-7; level 10 with 3 hirelings reaches waves 8-10. Left as is (hard, as asked).
 - Backdrops: Training Fields is now a dead moor under a black sun with a far city of spires, gallows and skulls on pikes. Battlefield is a storm with a castle burning on the hill and the enemy host on the ridge. All original pixel art.
+
+## Dungeon and progression (decided 2026-11-29, not built yet)
+- **Dungeon mode**: a separate mode beside the wave run (camp offers both). Linear rooms, left to right; the door opens when the room is cleared. About 10 minutes per dungeon. Ends with a boss room, then a treasure room.
+- **First dungeon**: cursed forest. Enemies are new monsters (not the army types). Features: secret rooms and breakables (barrels, crates, urns). No traps, no keys.
+- **Multiplayer**: one shared camera; the door opens when all living players stand at it.
+- **Death**: same as the wave run: lose the run's gold, keep gear and levels.
+- **Motley**: the first random-encounter NPC. Halfway through each run there is an event with her; players make a choice, and it has consequences.
+- **Progression**: gold and gear come too fast. Fix with a steeper curve (higher prices and less gold), not a new system. Target about 25 hours to level 20.
+- **After the dungeon**: itemization and loot.
+- 4 new 1H attacks added to the library as selectable styles (no role): Harvest Moon (knock up), Crescent Sweep, Falcon Dive, Wolf Fang.
