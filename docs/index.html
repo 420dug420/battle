@@ -32500,7 +32500,7 @@ void main(){
             info.push((x.name || x.base) + " [replaces built-in " + x.base + (two ? ", 2H" : ", 1H") + "]");
             continue;
           }
-          if (typ === "attack") libStyles.push({ id: "c_" + (x.id || "legacy"), name: (x.name || "Custom") + (x.juggle ? " [juggle]" : ""), hands: two ? 2 : 1, custom: true, juggle: !!x.juggle });
+          if (typ === "attack") libStyles.push({ id: "c_" + (x.id || "legacy"), name: (x.name || "Custom") + (x.juggle ? " [knock up]" : ""), hands: two ? 2 : 1, custom: true, juggle: !!x.juggle });
           if (typ === "attack" && x.role) {
             roleStyle[x.role] = "c_" + (x.id || "legacy");
             info.push((x.name || "attack") + " [" + x.role + " attack]");

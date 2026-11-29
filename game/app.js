@@ -753,7 +753,7 @@ const BASE_STYLES = [{ id: 'cut', name: 'Cut', hands: 0 }, { id: 'chop', name: '
         const two = x.load ? x.load === '2' : !!x.two, typ = x.type || 'attack';
         if (!M3.registerAnim({ base: typ === 'attack' && typeof x.base === 'string' ? x.base.slice(0, 20) : undefined, id: x.id || 'legacy', type: typ, two, contact: x.contact, loop: x.loop, len: x.len, end: x.end, keys: x.keys, hit: x.hit, vm: x.vm })) continue;
         if (typ === 'attack' && x.base) { if (x.juggle && !baseJuggle.includes(x.base)) baseJuggle.push(x.base); info.push((x.name || x.base) + ' [replaces built-in ' + x.base + (two ? ', 2H' : ', 1H') + ']'); continue; }
-        if (typ === 'attack') libStyles.push({ id: 'c_' + (x.id || 'legacy'), name: (x.name || 'Custom') + (x.juggle ? ' [juggle]' : ''), hands: two ? 2 : 1, custom: true, juggle: !!x.juggle });
+        if (typ === 'attack') libStyles.push({ id: 'c_' + (x.id || 'legacy'), name: (x.name || 'Custom') + (x.juggle ? ' [knock up]' : ''), hands: two ? 2 : 1, custom: true, juggle: !!x.juggle });
         if (typ === 'attack' && x.role) { roleStyle[x.role] = 'c_' + (x.id || 'legacy'); info.push((x.name || 'attack') + ' [' + x.role + ' attack]'); continue; }
         if (typ === 'attack') {
           const op = document.createElement('option'); op.value = 'c_' + (x.id || 'legacy'); op.dataset.custom = 1;
