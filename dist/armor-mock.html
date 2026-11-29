@@ -14807,7 +14807,20 @@ void main(){
     stag: { label: "Stag (bend tabard)", head: "beaked", body: "stag", metal: "steel", liv: "green" },
     warlord: { label: "Warlord (black spiked)", head: "blackhelm", body: "warlord", metal: "black", liv: "red" }
   };
-  var BODYCFG = { coatplates: "mail", furmantle: "leather", scale: "mail", robe: "leather", quilted: "leather", jack: "leather", tunic: "leather", jerkin: "leather", mail: "mail", brigandine: "mail", lamellar: "mail", haubergeon: "mail", mailjerkin: "mail" };
+  var HARLEQUIN_SKIN = "#c99c84";
+  if (HT.outfits && !HT.outfits.some((o) => o.name === "Harlequin")) HT.outfits.push({ name: "Harlequin", coat: HARLEQUIN_SKIN, lining: HARLEQUIN_SKIN, shirt: HARLEQUIN_SKIN, pants: HARLEQUIN_SKIN, boots: "#c9a24a", gloves: HARLEQUIN_SKIN, glove: 0, bootH: 0.04, skirt: false, collar: false, pads: false, sleeves: "short" });
+  var HARLEQUIN_OUTFIT = HT.outfits ? HT.outfits.findIndex((o) => o.name === "Harlequin") : 0;
+  BODIES.twopiece = { label: "Yellow two-piece", f: (k) => {
+    const { P: P2 } = k, Y = "#e8c22a", ym2 = mat("twoY", () => cloth(Y, "#c9a24a"));
+    dome(P2, -0.062, 0.4, 0.1, 0.056, 0.05, 0.055, ym2, Math.PI / 2);
+    dome(P2, 0.062, 0.4, 0.1, 0.056, 0.05, 0.055, ym2, Math.PI / 2);
+    box(0.012, 0.015, 0.012, "#d8d8de", P2, 0, 0.4, 0.14);
+    box(0.012, 0.17, 0.012, Y, P2, -0.07, 0.5, 0.06);
+    box(0.012, 0.17, 0.012, Y, P2, 0.07, 0.5, 0.06);
+    loft(ringsOf([[0.37, 0.168, 0.11], [0.39, 0.168, 0.11]]), 12, ym2, P2, 0, 0, 0, 0.37, 0.39);
+    loft(ringsOf([[0, 0.186, 0.118], [0.06, 0.182, 0.114]]), 12, ym2, P2, 0, 0, 0, 0, 0.06);
+  } };
+  var BODYCFG = { twopiece: "harlequin", coatplates: "mail", furmantle: "leather", scale: "mail", robe: "leather", quilted: "leather", jack: "leather", tunic: "leather", jerkin: "leather", mail: "mail", brigandine: "mail", lamellar: "mail", haubergeon: "mail", mailjerkin: "mail" };
   function dressMedieval(rig, role, tier, broken, lo2) {
     const P2 = rig.pelvis, H = rig.headG, c = COL[role] || COL.p;
     const pre = ARMOR_PRESETS[tier] || ARMOR_PRESETS.leather, head = lo2 && HEADS[lo2.head] ? lo2.head : pre.head, body = lo2 && BODIES[lo2.body] ? lo2.body : pre.body;
@@ -14903,6 +14916,7 @@ void main(){
   };
   var TIERLOOK = {
     p: {
+      harlequin: { outfit: HARLEQUIN_OUTFIT, build: 0, skin: 0, face: 5, hair: 2, hairStyle: 3, beard: 0, helmet: 0, visor: 0, armor: 0, gear: 0 },
       leather: { outfit: 0, build: 1, helmet: 0, visor: 0, armor: 0, gear: 0 },
       mail: { outfit: 2, build: 1, helmet: 1, visor: 2, armor: 1, gear: 0 },
       plate: { outfit: 2, build: 1, helmet: 1, visor: 1, armor: 1, gear: 0 },

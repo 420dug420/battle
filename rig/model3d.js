@@ -332,7 +332,19 @@ const ARMOR_PRESETS = {
   varangian: { label: 'Varangian (spangenhelm, scale)', head: 'spangen', body: 'scale', metal: 'bronze', liv: 'azure' }, cuirassier: { label: 'Cuirassier (burgonet, half-plate)', head: 'burgonet', body: 'halfplate', metal: 'silver', liv: 'black' }, monk: { label: 'Warrior-monk (barbute, robe)', head: 'barbute', body: 'robe', metal: 'black', liv: 'ash' },
   griffon: { label: 'Griffon (per fess)', head: 'beaked', body: 'griffon', metal: 'steel', liv: 'azure' }, sun: { label: 'Sunburst', head: 'domed', body: 'sun', metal: 'silver', liv: 'red' }, stag: { label: 'Stag (bend tabard)', head: 'beaked', body: 'stag', metal: 'steel', liv: 'green' }, warlord: { label: 'Warlord (black spiked)', head: 'blackhelm', body: 'warlord', metal: 'black', liv: 'red' }
 };
-const BODYCFG = { coatplates: 'mail', furmantle: 'leather', scale: 'mail', robe: 'leather', quilted: 'leather', jack: 'leather', tunic: 'leather', jerkin: 'leather', mail: 'mail', brigandine: 'mail', lamellar: 'mail', haubergeon: 'mail', mailjerkin: 'mail' };
+/* Motley's own body (a non-combat NPC, outside the fighters' armour rules): a lean woman's frame with bare skin, a yellow two-piece and gold sandals */
+const HARLEQUIN_SKIN = '#c99c84';
+if (HT.outfits && !HT.outfits.some(o => o.name === 'Harlequin')) HT.outfits.push({ name: 'Harlequin', coat: HARLEQUIN_SKIN, lining: HARLEQUIN_SKIN, shirt: HARLEQUIN_SKIN, pants: HARLEQUIN_SKIN, boots: '#c9a24a', gloves: HARLEQUIN_SKIN, glove: 0, bootH: .04, skirt: false, collar: false, pads: false, sleeves: 'short' });
+const HARLEQUIN_OUTFIT = HT.outfits ? HT.outfits.findIndex(o => o.name === 'Harlequin') : 0;
+BODIES.twopiece = { label: 'Yellow two-piece', f: k => {
+  const { P } = k, Y = '#e8c22a', ym = mat('twoY', () => cloth(Y, '#c9a24a'));
+  dome(P, -.062, .4, .1, .056, .05, .055, ym, Math.PI / 2); dome(P, .062, .4, .1, .056, .05, .055, ym, Math.PI / 2);   // the top
+  box(.012, .015, .012, '#d8d8de', P, 0, .4, .14);                                                                      // the ring between
+  box(.012, .17, .012, Y, P, -.07, .5, .06); box(.012, .17, .012, Y, P, .07, .5, .06);                                // halter straps
+  loft(ringsOf([[.37, .168, .11], [.39, .168, .11]]), 12, ym, P, 0, 0, 0, .37, .39);                                    // band round the back
+  loft(ringsOf([[0, .186, .118], [.06, .182, .114]]), 12, ym, P, 0, 0, 0, 0, .06);                                      // the bottom
+} };
+const BODYCFG = { twopiece: 'harlequin', coatplates: 'mail', furmantle: 'leather', scale: 'mail', robe: 'leather', quilted: 'leather', jack: 'leather', tunic: 'leather', jerkin: 'leather', mail: 'mail', brigandine: 'mail', lamellar: 'mail', haubergeon: 'mail', mailjerkin: 'mail' };
 function dressMedieval(rig, role, tier, broken, lo) {
   const P = rig.pelvis, H = rig.headG, c = COL[role] || COL.p;
   const pre = ARMOR_PRESETS[tier] || ARMOR_PRESETS.leather, head = (lo && HEADS[lo.head]) ? lo.head : pre.head, body = (lo && BODIES[lo.body]) ? lo.body : pre.body;
@@ -386,7 +398,8 @@ M3.make = (key, cfg, opts) => {
 };
 /* armor tiers -> humantest parts (outfit, build, helmet + visor type, armor vest + gear colour) */
 const TIERLOOK = {
-  p: { leather: { outfit: 0, build: 1, helmet: 0, visor: 0, armor: 0, gear: 0 }, mail: { outfit: 2, build: 1, helmet: 1, visor: 2, armor: 1, gear: 0 },
+  p: { harlequin: { outfit: HARLEQUIN_OUTFIT, build: 0, skin: 0, face: 5, hair: 2, hairStyle: 3, beard: 0, helmet: 0, visor: 0, armor: 0, gear: 0 },
+       leather: { outfit: 0, build: 1, helmet: 0, visor: 0, armor: 0, gear: 0 }, mail: { outfit: 2, build: 1, helmet: 1, visor: 2, armor: 1, gear: 0 },
        plate: { outfit: 2, build: 1, helmet: 1, visor: 1, armor: 1, gear: 0 }, special: { outfit: 2, build: 1, helmet: 1, visor: 1, armor: 1, gear: 2 } },
   e: { leather: { outfit: 0, build: 1, helmet: 0, visor: 0, armor: 0, gear: 2, hair: 1, beard: 1 }, mail: { outfit: 2, build: 1, helmet: 1, visor: 2, armor: 1, gear: 3 },
        plate: { outfit: 2, build: 1, helmet: 1, visor: 1, armor: 1, gear: 1 }, special: { outfit: 2, build: 1, helmet: 1, visor: 1, armor: 1, gear: 2 } }
