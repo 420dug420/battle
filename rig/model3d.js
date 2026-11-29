@@ -140,7 +140,7 @@ const METALS = {
 const LIVERIES = {
   red: { label: 'Company red', c: ['#b8352f', '#e0c27a'] }, violet: { label: 'Violet', c: ['#6b4fa8', '#d7d0e6'] }, azure: { label: 'Azure and cream', c: ['#2c4a8c', '#e9e3d0'] },
   green: { label: 'Green and silver', c: ['#2f5a35', '#d9dde3'] }, black: { label: 'Black and gold', c: ['#1d1d22', '#c9a24a'] }, white: { label: 'White and black', c: ['#efeadb', '#17171a'] },
-  gold: { label: 'Gold and blue', c: ['#d9b24a', '#2c4a8c'] }, motley: { label: 'Harlequin motley', c: ['#e8c22a', '#1c1a22'] }, ash: { label: 'Ash grey', c: ['#6b6f78', '#d9dde3'] }
+  gold: { label: 'Gold and blue', c: ['#d9b24a', '#2c4a8c'] }, motley: { label: 'Harlequin motley', c: ['#e8c22a', '#1c1a22'] }, harlequin: { label: 'Harlequin yellow', c: ['#b8352f', '#e8c22a'] }, ash: { label: 'Ash grey', c: ['#6b6f78', '#d9dde3'] }
 };
 const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(f < 0 ? v * (1 + f) : v + (255 - v) * f)))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
 const flankU = fn => { fn(.22); fn(.78); };
@@ -227,6 +227,20 @@ const tunicMat = (A, B, logo) => mat('tunic' + A + B + (logo ? 'L' + logo.ver : 
 const tunicSkirt = (k, lo, logo) => loft(ringsOf([[lo, .24, .17], [lo + .12, .225, .155], [-.1, .205, .135], [.06, .19, .118], [.3, .205, .126], [.5, .2, .12], [.57, .15, .1]]), 16, tunicMat(k.A, k.B, logo), k.P, 0, 0, 0, lo, .57);
 const sleeves = (k, m, long) => k.bothArms(a => { tube(a.sg, -.02, -.29, .068, .058, m, 10); if (long) tube(a.eg, -.01, -.19, .054, .046, m, 10); });
 HEADS.bare = { label: 'Bare head', f: k => { } };
+HEADS.harlequin = { label: 'Harlequin curls', f: k => {               // Motley: a mass of gold curls down the back, a red streak, a yellow ribbon, hoop earrings and harlequin face paint
+  const { H } = k, gold = mat('hcurl', () => TX(32, 32, T => { T.fill('#c8902e'); T.speckle(260, ['#8a5a1e', '#f0c060', '#6a3e14'], .03, .1, 1.4); })), red = mat('hred', () => cloth('#a8282a'));
+  dome(H, 0, .1, -.008, .112, .134, .16, gold);                                                          // the crown of the head
+  for (const [x, y, z, r] of [[-.07, .12, -.07, .07], [.07, .12, -.07, .07], [0, .14, -.09, .07], [-.08, .02, -.08, .07], [.08, .02, -.08, .07], [0, .04, -.11, .075],
+    [-.07, -.08, -.08, .068], [.07, -.08, -.08, .068], [0, -.07, -.11, .07], [-.05, -.18, -.08, .06], [.05, -.18, -.08, .06], [0, -.17, -.1, .062], [0, -.27, -.08, .05], [-.06, -.26, -.06, .048], [.06, -.26, -.06, .048]])
+    dome(H, x, y + r, z, r, r, r * 2, gold, Math.PI);                                                       // curls hanging down the back to the shoulder blades
+  dome(H, -.112, .07, .01, .045, .05, .12, gold, Math.PI); dome(H, .112, .07, .01, .045, .05, .12, gold, Math.PI);   // side locks framing the face
+  dome(H, -.1, .12, -.06, .03, .03, .2, red, Math.PI, .12);                                               // one red streak
+  box(.09, .035, .035, '#f2cf2a', H, -.06, .25, -.03); box(.03, .1, .02, '#f2cf2a', H, -.1, .2, -.05); box(.025, .09, .02, '#b8352f', H, -.03, .2, -.06);   // the ribbon and its tails
+  box(.008, .045, .032, '#d8d8de', H, -.118, .0, .03); box(.008, .045, .032, '#d8d8de', H, .118, .0, .03);   // hoop earrings
+  box(.026, .03, .008, '#2fae3a', H, -.036, .055, .11); box(.01, .03, .006, '#2fae3a', H, -.036, .025, .108);   // green paint round one eye, a drip below
+  box(.026, .03, .008, '#2a5ad8', H, .036, .055, .11); box(.01, .03, .006, '#2a5ad8', H, .036, .025, .108);     // blue round the other
+  box(.024, .02, .014, '#ff5a8a', H, 0, .038, .124); box(.034, .01, .006, '#c0202a', H, 0, .012, .112);         // red nose, red lips
+} };
 HEADS.jester = { label: "Jester's cap", f: k => {                     // the harlequin's cap: a close cap in the two motley colours, two floppy horns, a bell on each tip
   const { H } = k, A = k.A || '#e8c22a', B = k.B || '#1c1a22', mA = mat('jA' + A, () => cloth(A)), mB = mat('jB' + B, () => cloth(B));
   dome(H, 0, .1, .018, .106, .126, .14, mA);
