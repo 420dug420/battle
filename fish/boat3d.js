@@ -60,9 +60,9 @@ function hullLoft(g, H, m) {
 
 /* ---------- the boat ---------- */
 const HULLS = {
-  crabber: { len: 8, B: 1.35, top: .55, bot: -1.0, bowRise: .9, water: -.45, tex: () => TX.plank('#3a6a6a', '#5a2a1e'), rail: '#4a3828' },
-  banded: { len: 9.5, B: 1.55, top: .6, bot: -1.15, bowRise: 1, water: -.5, tex: () => TX.banded(), rail: '#3a3a3a' },
-  trawler: { len: 12, B: 1.9, top: .9, bot: -1.5, bowRise: 1.3, water: -.65, tex: () => TX.steel(), rail: '#c8c8c0' },
+  crabber: { len: 14, B: 2.4, top: .7, bot: -1.5, bowRise: 1.2, water: -.6, tex: () => TX.plank('#3a6a6a', '#5a2a1e'), rail: '#4a3828' },
+  banded: { len: 17, B: 2.7, top: .8, bot: -1.7, bowRise: 1.4, water: -.7, tex: () => TX.banded(), rail: '#3a3a3a' },
+  trawler: { len: 21, B: 3.1, top: 1.1, bot: -2.1, bowRise: 1.7, water: -.85, tex: () => TX.steel(), rail: '#c8c8c0' },
 };
 export function buildBoat(b) {
   const g = new Group(), hk = tierOf(b, 'hull').k, H = HULLS[hk], L = H.len, Z = f => f * L, near = -1;     // near side (-x) faces the camera
@@ -75,8 +75,8 @@ export function buildBoat(b) {
   for (const z of [-.25, .05]) { const a = at(Z(z)); box(g, .12, .3, .5, '#1a1a1a', near * (a.w + .05), a.top - .35, Z(z)); }     // old tyres as fenders
   ball(g, .17, '#d86a2a', near * (at(Z(-.38)).w + .1), at(Z(-.38)).top - .1, Z(-.38));
   /* wheelhouse */
-  const cab = tierOf(b, 'cabin').k, cz = hk === 'trawler' ? Z(.16) : Z(.14), cw = H.B * 1.4;
-  const cl = cab === 'shack' ? 1.7 : cab === 'cabin' ? 2.2 : 2.6, ch = cab === 'shack' ? 1.9 : 2.0, base = hk === 'trawler' ? '#c8ccd0' : '#c8bea6';
+  const cab = tierOf(b, 'cabin').k, cz = Z(.13), cw = H.B * .95;
+  const cl = L * (cab === 'shack' ? .2 : cab === 'cabin' ? .24 : .28), ch = cab === 'shack' ? 2.2 : 2.4, base = hk === 'trawler' ? '#c8ccd0' : '#c8bea6';
   box(g, cw, ch, cl, TX.cabin(base, '#3a6a6a'), 0, ch / 2, cz); box(g, cw + .2, .1, cl + .3, '#3a3a3a', 0, ch + .05, cz);
   box(g, .04, .9, .5, '#2a2a2a', near * (cw / 2 + .01), .9, cz - cl * .3);                                                      // door
   let roof = ch + .1;
@@ -84,13 +84,24 @@ export function buildBoat(b) {
     box(g, .08, .08, 1.4, '#2a2a2a', 0, roof + 1.6, cz + cl * .1); tube(g, [0, roof + 1.38, cz + cl * .1], [0, roof + 1.6, cz + cl * .1], .04, .04, '#2a2a2a'); roof += 1.38;
     ball(g, .35, '#c8c8c0', 0, H.bot + .05, Z(.2)); }                                                                          // sonar dome under the keel
   if (cab !== 'shack') { tube(g, [cw * .3, roof, cz - cl * .3], [cw * .3, roof + 2.2, cz - cl * .3], .025, .01, '#d8d8d8'); box(g, .3, .04, .04, '#d8d8d8', cw * .3, roof + 2, cz - cl * .3); }   // radio whip
-  info.crew.push({ z: cz + cl * .1, y: 0, inside: true, n: 'helm' });
+  /* outside helm on the aft corner of the wheelhouse: a pedestal and a wheel facing the camera (drawn in front of whoever steers) */
+  const hz = cz - cl / 2 - .45, hx = near * (cw / 2 + .5);
+  box(g, .35, 1, .35, '#4a3828', hx, .5, hz); box(g, .4, .12, .4, '#3a2a1c', hx, 1.02, hz);
+  const wheel = []; const wc = [hx - .25, 1.15, hz], wr = .38;
+  for (let i = 0; i < 8; i++) { const a0 = i / 8 * Math.PI * 2, a1 = (i + 1) / 8 * Math.PI * 2; wheel.push(tube(g, [wc[0], wc[1] + Math.sin(a0) * wr, wc[2] + Math.cos(a0) * wr], [wc[0], wc[1] + Math.sin(a1) * wr, wc[2] + Math.cos(a1) * wr], .035, .035, '#6a4a2a'));
+    if (i % 2 === 0) wheel.push(tube(g, wc, [wc[0], wc[1] + Math.sin(a0) * wr * 1.25, wc[2] + Math.cos(a0) * wr * 1.25], .025, .02, '#6a4a2a')); }
+  for (const m of wheel) m.userData.front = true;
+  info.helm = { z: hz, wheel: wc };
+  /* bilge pump on the after deck */
+  const pz = Z(-.2); box(g, .25, .7, .25, '#3a4a3a', near * (H.B * .55), .35, pz); tube(g, [near * H.B * .55, .7, pz], [near * H.B * .55, 1.1, pz + .5], .03, .03, '#6a6a6a'); info.pump = { z: pz };
+  info.walk = { z0: Z(-.45), z1: Z(.4) };
   /* engine stacks */
   const ek = tierOf(b, 'engine').k, ez = cz - cl / 2 - .25;
   if (ek === 'old') tube(g, [0, .1, ez], [0, ch + .6, ez], .05, .05, '#2a2a2a');
   else for (const x of ek === 'twin' ? [-.35, .35] : [0]) { tube(g, [x, .1, ez], [x, ch + 1, ez], .12, .1, '#3a3a3a'); box(g, .26, .2, .26, '#111111', x, ch + 1, ez); box(g, .27, .12, .27, '#a02a20', x, ch + .7, ez); }
+  info.stack = { z: ez, y: ek === 'old' ? ch + .6 : ch + 1.1 };
   /* mast, boom, lantern */
-  const mz = ez - .5, mh = hk === 'trawler' ? 6.5 : 5;
+  const mz = ez - .8, mh = hk === 'trawler' ? 8 : 6.5;
   tube(g, [0, 0, mz], [0, mh, mz], .09, .06, '#5a4430'); tube(g, [0, mh * .55, mz], [near * .2, mh * .35, mz - L * .32], .05, .04, '#5a4430');
   tube(g, [0, mh, mz], [0, .55, Z(.47)], .008, .008, '#3a3a3a'); tube(g, [0, mh, mz], [0, .55, Z(-.48)], .008, .008, '#3a3a3a');                     // stays
   /* pot hauler */
@@ -105,10 +116,10 @@ export function buildBoat(b) {
   for (let i = 0; i < np; i++) { const col = i % 3, row = Math.floor(i / 3), x = (col - 1) * .85 * (H.B / 1.4), z = pz0, y = .3 + row * .58;
     box(g, .75, .55, .8, TX.wire, x, y, z); info.pots.push({ x, z }); }
   /* fish hold */
-  const hd = tierOf(b, 'hold').k, hz = Z(-.18);
-  if (hd === 'crate') { box(g, .6, .35, .5, '#8a6a40', .3, .2, hz); box(g, .6, .35, .5, '#7a5a38', .3, .55, hz + .05); }
-  if (hd === 'ice') box(g, 1.2, .2, 1, '#5a5a5a', 0, .12, hz);
-  if (hd === 'live') { box(g, 1.3, .7, 1.1, '#3a6a8a', 0, .35, hz); box(g, 1.32, .08, 1.12, '#2a2a2a', 0, .72, hz); }
+  const hd = tierOf(b, 'hold').k, hz2 = Z(-.18);
+  if (hd === 'crate') { box(g, .6, .35, .5, '#8a6a40', .3, .2, hz2); box(g, .6, .35, .5, '#7a5a38', .3, .55, hz2 + .05); }
+  if (hd === 'ice') box(g, 1.2, .2, 1, '#5a5a5a', 0, .12, hz2);
+  if (hd === 'live') { box(g, 1.3, .7, 1.1, '#3a6a8a', 0, .35, hz2); box(g, 1.32, .08, 1.12, '#2a2a2a', 0, .72, hz2); }
   /* rods in holders on the stern rail */
   const nr = tierOf(b, 'rods').rods;
   for (let i = 0; i < nr; i++) { const z = Z(-.46) + (i % 2) * .4, sd = i < 2 ? near : 1, a = at(z), x = sd * (a.w - .1) * (i < 2 ? 1 : .6), tip = [x + sd * .6, a.top + 2.6, z - 1.2];
@@ -131,8 +142,22 @@ export function buildBoat(b) {
   /* bounds */
   g.updateMatrixWorld(true); const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9], v = new Vector3();
   g.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); mn[0] = Math.min(mn[0], v.x); mn[1] = Math.min(mn[1], v.y); mn[2] = Math.min(mn[2], v.z); mx[0] = Math.max(mx[0], v.x); mx[1] = Math.max(mx[1], v.y); mx[2] = Math.max(mx[2], v.z); } });
-  const root = new Group(); root.add(g); root.visible = false; HT.scene.add(root);
-  return { root, info, bounds: { mn, mx }, stats: boatStats(b), dispose() { HT.scene.remove(root); } };
+  /* split into what stands behind the crew (back) and what stands between them and the camera (front): the near bulwark and hull side, rails, fenders, the wheel */
+  const back = new Group(), front = new Group(), lay = { back: [], front: [] };
+  g.traverse(o => { if (!o.isMesh) return;
+    let geo = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); geo.applyMatrix4(o.matrixWorld);
+    const P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv, out = { back: [[], [], []], front: [[], [], []] };
+    for (let t = 0; t < P.count; t += 3) {
+      const x = (P.getX(t) + P.getX(t + 1) + P.getX(t + 2)) / 3, z = (P.getZ(t) + P.getZ(t + 1) + P.getZ(t + 2)) / 3;
+      const k = o.userData.front || x < -at(z).w * .8 ? 'front' : 'back', A = out[k];
+      for (let j = t; j < t + 3; j++) { A[0].push(P.getX(j), P.getY(j), P.getZ(j)); A[1].push(N.getX(j), N.getY(j), N.getZ(j)); A[2].push(U ? U.getX(j) : 0, U ? U.getY(j) : 0); }
+    }
+    for (const k of ['back', 'front']) { const A = out[k]; if (!A[0].length) continue; const ng = new geo.constructor(), AC = P.constructor;
+      ng.setAttribute('position', new AC(new Float32Array(A[0]), 3)); ng.setAttribute('normal', new AC(new Float32Array(A[1]), 3)); ng.setAttribute('uv', new AC(new Float32Array(A[2]), 2)); ng.computeBoundingSphere();
+      (k === 'back' ? back : front).add(new Mesh(ng, o.material)); }
+  });
+  const root = new Group(); root.add(back); root.add(front); root.visible = false; HT.scene.add(root);
+  return { root, back, front, info, bounds: { mn, mx }, stats: boatStats(b), dispose() { HT.scene.remove(root); } };
 }
 
 /* ---------- drawing at 54 px per metre. Returns the canvas and where boat-space (z, y) = (0, 0) lands in it ---------- */
@@ -143,7 +168,7 @@ export function renderBoat(B, opt) {
   const r = HT.renderer, cam = HT.camera, prevW = M3.SZ, cz = (b.mn[2] + b.mx[2]) / 2, cy = (b.mn[1] + b.mx[1]) / 2;
   B.root.scale.setScalar(s); B.root.rotation.set(0, opt.yaw || 0, 0); B.root.position.set(0, -cy * s, -cz * s); B.root.updateMatrixWorld(true);
   const hidden = []; for (const ch of HT.scene.children) if (ch !== B.root && ch.visible && ch !== HT.world && (ch.isGroup || ch.isMesh)) { hidden.push(ch); ch.visible = false; }
-  B.root.visible = true; r.setSize(W, H, false); HT.uniforms.uRes.value.set(W, H);
+  B.root.visible = true; B.back.visible = opt.layer !== 'front'; B.front.visible = opt.layer !== 'back'; r.setSize(W, H, false); HT.uniforms.uRes.value.set(W, H);
   const sP = cam.position.clone(), sQ = cam.quaternion.clone(), sM = cam.projectionMatrix.clone();
   cam.position.set(-6, 0, 0); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(true);
   cam.projectionMatrix.makeOrthographic(-W / PXU / 2, W / PXU / 2, H / PXU / 2, -H / PXU / 2, -100, 100); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();

@@ -5,9 +5,9 @@
    ============================================================ */
 export const SLOTS = {
   hull: { n: 'Hull', tiers: [
-    { k: 'crabber', n: 'Old crabber', d: 'Eight metres of tired timber. Leaks a little.', cost: 0, len: 8, hp: 100, cargo: 6, stability: 1, mass: 1 },
-    { k: 'banded', n: 'Iron-banded hull', d: 'Re-planked and strapped with iron. Longer, steadier.', cost: 900, len: 9.5, hp: 180, cargo: 10, stability: 1.3, mass: 1.25 },
-    { k: 'trawler', n: 'Steel trawler', d: 'A riveted steel hull. Shrugs off storms.', cost: 4200, len: 12, hp: 320, cargo: 16, stability: 1.7, mass: 1.7 } ] },
+    { k: 'crabber', n: 'Old crabber', d: 'Fourteen metres of tired timber. Leaks a little.', cost: 0, len: 14, hp: 100, cargo: 6, stability: 1, mass: 1 },
+    { k: 'banded', n: 'Iron-banded hull', d: 'Re-planked and strapped with iron. Longer, steadier.', cost: 900, len: 17, hp: 180, cargo: 10, stability: 1.3, mass: 1.25 },
+    { k: 'trawler', n: 'Steel trawler', d: 'A riveted steel hull. Shrugs off storms.', cost: 4200, len: 21, hp: 320, cargo: 16, stability: 1.7, mass: 1.7 } ] },
   engine: { n: 'Engine', tiers: [
     { k: 'old', n: 'Coughing inboard', d: 'Starts on the third try.', cost: 0, power: 1, fuelUse: 1, fuel: 60 },
     { k: 'diesel', n: 'Rebuilt diesel', d: 'More push, bigger tank.', cost: 700, power: 1.6, fuelUse: 1.2, fuel: 100 },
@@ -53,7 +53,7 @@ export function boatStats(b) {
   const mass = h.mass * (1 + .1 * (b.armor | 0));
   return {
     len: h.len, hp: Math.round(h.hp * (1 + T('armor').armor)), armor: T('armor').armor, cargo: h.cargo + T('hold').cargo,
-    speed: +(4.2 * Math.sqrt(e.power / mass) * (h.len / 8) ** .25).toFixed(2),      // top speed, m/s
+    speed: +(4.2 * Math.sqrt(e.power / mass) * (h.len / 14) ** .25).toFixed(2),      // top speed, m/s
     accel: +(1.6 * e.power / mass).toFixed(2), fuel: e.fuel, fuelUse: e.fuelUse,
     stability: +(h.stability * (1 + .08 * (b.armor | 0))).toFixed(2),
     pots: T('pots').pots, potDepth: T('winch').potDepth, haul: T('winch').haul, rods: T('rods').rods,

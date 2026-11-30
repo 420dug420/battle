@@ -23,15 +23,15 @@ export const SEA = {
 const NEXT = { calm: { calm: 3, breezy: 3, fog: 1 }, breezy: { calm: 2, breezy: 2, rough: 2, fog: .5 }, rough: { breezy: 2, rough: 1.5, storm: 1.5 },
   storm: { rough: 2, storm: 1, tempest: .6 }, tempest: { storm: 2, tempest: .3 }, fog: { calm: 2, fog: 1, breezy: 1 } };
 /* the line out from port */
-export const REGIONS = [
-  { x0: 0, x1: 60, biome: 'harbour', n: 'Harbour', d0: 3, d1: 4 },
-  { x0: 60, x1: 400, biome: 'shallows', n: 'Sunlit Shallows', d0: 4, d1: 15 },
-  { x0: 400, x1: 1000, biome: 'kelp', n: 'Kelp Forest', d0: 15, d1: 40 },
-  { x0: 1000, x1: 2200, biome: 'open', n: 'Open Sea', d0: 40, d1: 200 },
-  { x0: 2200, x1: 2800, biome: 'wreck', n: 'Drowned Wreck', d0: 90, d1: 120 },
-  { x0: 2800, x1: 4000, biome: 'abyss', n: 'The Deep', d0: 300, d1: 2000 },
+export const REGIONS = [                                                   // the seabed drops away fast: deep water is a short run from port
+  { x0: 0, x1: 40, biome: 'harbour', n: 'Harbour', d0: 3, d1: 6 },
+  { x0: 40, x1: 140, biome: 'shallows', n: 'Sunlit Shallows', d0: 6, d1: 25 },
+  { x0: 140, x1: 380, biome: 'kelp', n: 'Kelp Forest', d0: 25, d1: 80 },
+  { x0: 380, x1: 900, biome: 'open', n: 'Open Sea', d0: 80, d1: 400 },
+  { x0: 900, x1: 1200, biome: 'wreck', n: 'Drowned Wreck', d0: 300, d1: 380 },
+  { x0: 1200, x1: 2400, biome: 'abyss', n: 'The Deep', d0: 600, d1: 3000 },
 ];
-export const WORLD_END = 4000;
+export const WORLD_END = 2400;
 export const regionAt = x => REGIONS.find(r => x >= r.x0 && x < r.x1) || REGIONS[REGIONS.length - 1];
 export function seabed(x) {                                                 // depth in metres below the surface
   const r = regionAt(Math.max(0, Math.min(WORLD_END - 1, x))), u = (x - r.x0) / (r.x1 - r.x0), s = u * u * (3 - 2 * u);
