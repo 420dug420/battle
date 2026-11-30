@@ -19,3 +19,5 @@ page('animator/template.html', '/*MODEL3D*/', rig, 'dist/animator.html');
 page('armor/mock.template.html', '/*MODEL3D*/', rig, 'dist/armor-mock.html');
 page('fish/viewer.html', '/*BUNDLE*/', await bundle('fish/viewer.js'), 'dist/fish.html');
 { const t = readFileSync('dist/fish.html', 'utf8'); writeFileSync('dist/fish.html', t.replace('</style>', fontCss + '</style>')); }
+page('fish/boat.html', '/*BUNDLE*/', await bundle('fish/boatview.js'), 'dist/boat.html');
+{ const t = readFileSync('dist/boat.html', 'utf8'); writeFileSync('dist/boat.html', t.replace('</style>', fontCss + '</style>')); }
