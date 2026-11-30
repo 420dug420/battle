@@ -78,6 +78,26 @@ function addSword(wg, two, big, handle, kind) {
     box(0.045, 0.2, 0.026, W, g, 0, -0.18, 0); box(0.024, 0.06, 0.02, W, g, 0, -0.31, 0);
     g._tipY = -0.34; g._gripTop = 0.04; g._len = 0.3; g._two = false; g._kind = kind; return g;
   }
+  if (kind === 'rod') {                                                                         // fishing rod: cork grip in the hands, reel under it, a long tapering blank with line guides
+    const L = 2.3, y0 = 0.1;
+    box(0.04, 0.42, 0.04, '#b08a5a', g, 0, 0.05, 0);                                           // cork handle, runs past the hand
+    box(0.03, 0.05, 0.03, '#2a2a2a', g, 0, 0.29, 0);                                            // butt cap
+    box(0.025, 0.06, 0.03, '#3a3a3a', g, 0.03, 0.14, 0); box(0.07, 0.08, 0.035, '#6a6e74', g, 0.075, 0.14, 0); box(0.02, 0.03, 0.06, '#c9a24a', g, 0.075, 0.14, 0.04);   // reel seat, spool, handle
+    const segs = [[0.026, 0.5], [0.02, 0.6], [0.014, 0.6], [0.009, 0.6]]; let y = y0 - 0.06;
+    for (const [w, l] of segs) { box(w, l, w, '#2a3038', g, 0, y - l / 2, 0); box(w + 0.012, 0.012, w + 0.012, '#c9a24a', g, 0, y, 0); y -= l; }
+    for (let i = 1; i <= 5; i++) box(0.006, 0.02, 0.03, '#b8bec6', g, 0.012, y0 - 0.06 - i * 0.43, 0);   // line guides
+    g._tipY = y; g._gripTop = 0.04; g._len = L; g._two = true; g._kind = kind; return g;
+  }
+  if (kind === 'harpoon') {                                                                     // throwing harpoon: heavy shaft, barbed iron head, a rope coiled at the butt
+    const L = 1.7, y0 = 0.3;
+    box(0.036, L + 0.3, 0.036, '#5a4028', g, 0, y0 - L / 2 + 0.15, 0);
+    box(0.05, 0.05, 0.05, WD, g, 0, 0.47, 0); box(0.08, 0.04, 0.08, '#8a7a5a', g, 0, 0.4, 0); box(0.07, 0.06, 0.07, '#a08a60', g, 0, 0.36, 0);   // butt ring and rope coil
+    box(0.05, 0.16, 0.05, WD, g, 0, y0 - L + 0.02, 0);                                          // iron socket
+    box(0.03, 0.32, 0.03, WD, g, 0, y0 - L - 0.2, 0);                                           // shank
+    box(0.05, 0.12, 0.022, W, g, 0, y0 - L - 0.42, 0); box(0.016, 0.06, 0.016, W, g, 0, y0 - L - 0.5, 0);   // point
+    for (const sd of [1, -1]) { box(0.022, 0.1, 0.016, W, g, sd * 0.04, y0 - L - 0.3, 0); box(0.016, 0.05, 0.014, W, g, sd * 0.06, y0 - L - 0.24, 0); }   // barbs flaring back
+    g._tipY = y0 - L - 0.53; g._gripTop = 0.04; g._len = L; g._two = true; g._kind = kind; return g;
+  }
   if (kind === 'spear') {                                                                       // two-handed: long shaft carried through the grip, leaf head at the tip
     const L = 1.55, y0 = 0.3;
     box(0.032, L + 0.35, 0.032, WOOD, g, 0, y0 - L / 2 + 0.17, 0);                              // shaft runs past the hand both ways
