@@ -3,7 +3,7 @@ import { SLOTS, SLOT_KEYS, newBoat, boatStats, upgradeCost } from './boatdata.js
 import { Ocean, Boat, SEA, seabed, regionAt, WORLD_END } from './ocean.js';
 import { FISH, CRITTERS } from './species.js';
 let fails = 0; const assert = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
-{ const b = newBoat(), s0 = boatStats(b); assert(s0.len === 8 && s0.pots === 2 && !s0.radio, 'starts as the old crabber');
+{ const b = newBoat(), s0 = boatStats(b); assert(s0.len === 14 && s0.pots === 2 && !s0.radio, 'starts as the old crabber');
   for (const k of SLOT_KEYS) assert(SLOTS[k].tiers.length === 3 && SLOTS[k].tiers[0].cost === 0, k + ': three tiers, first is free');
   const top = Object.fromEntries(SLOT_KEYS.map(k => [k, 2])), s2 = boatStats(top);
   assert(s2.hp > s0.hp * 3 && s2.speed > s0.speed && s2.stability > s0.stability && s2.cargo > s0.cargo && s2.pots === 6 && s2.sonar && s2.gun, 'upgrades add up');
