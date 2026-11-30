@@ -1,3 +1,5 @@
+> **Shelved 2026-11-29.** Archived on branch `archive/side-scroller`. See SALVAGE.md for what carries over to the next game.
+
 # Project War
 
 1-5 player co-op mercenary-company game, built as a Discord Activity. Side-view combat with live 3D fighters drawn as pixel art.
