@@ -58,6 +58,7 @@ function skin(key, pal, pattern, glow, scars) {
     if (pattern === 'bands') for (let v = .12; v < .9; v += .2) T.rect(0, v, 1, v + .07, A);
     if (pattern === 'tiger') for (let v = .1; v < .95; v += .09) { T.line([[0, v], [.3, v + .06]], A, 3); T.line([[1, v], [.7, v + .06]], A, 3); }
     if (pattern === 'scales') { for (let u = 0; u < 1; u += .05) T.line([[u, 0], [u, 1]], shade(pal.side, -.25), .6); for (let v = 0; v < 1; v += .06) T.line([[0, v], [1, v]], shade(pal.side, -.25), .6); }
+    if (pattern === 'pleats') for (let u = .36; u < .64; u += .018) T.line([[u, .55], [u, 1]], shade(pal.belly, -.3), .8);   // throat grooves on the front half of the belly
     T.speckle(600, ['#000', '#fff'], .015, .07, 1.1);
     if (glow) for (let v = .15; v < .9; v += .06) { T.ell(.42, v, .012, .02, glow); T.ell(.58, v, .012, .02, glow); }
     if (scars) for (let i = 0; i < 9; i++) { const u = .1 + Math.random() * .8, v = .2 + Math.random() * .6; T.line([[u, v], [u + .06, v + .1]], '#e8dcd0', 1.4); }
@@ -114,6 +115,8 @@ function Builder(sp, L, look) {
       if (o.fangs) for (let i = 0; i < o.fangs; i++) { const u = i / Math.max(1, o.fangs - 1), zz = z0 - (z0 - z1) * u * .85, x = (i % 2 ? 1 : -1) * w * .5, ln = L * o.fangLen * (i < 2 ? 1.25 : .75 - u * .2), bw = ln * .12;
         const top = upright([[-ln, .0015, .0015, x, zz], [0, bw, bw, x, zz]], 5, flat(look.tooth)); top.geometry.translate(0, lip() + h * .25, 0); add(top);
         const bot = upright([[0, bw, bw, -x * .9, zz - w * .2], [ln * .8, .0015, .0015, -x * .9, zz - w * .2]], 5, flat(look.tooth)); bot.geometry.translate(0, lip() - h * .2, 0); add(bot, { jaw: true }); }
+      if (o.tusks) for (const sd of [1, -1]) { const zz = z0 - w * .2, ln = L * o.tusks, bw = ln * .14;   // two great fangs at the front of the lower jaw
+        const tk = upright([[0, bw, bw, sd * w * .45, zz], [ln * .6, bw * .6, bw * .6, sd * w * .42, zz + ln * .05], [ln, .002, .002, sd * w * .38, zz + ln * .12]], 6, flat(look.tooth)); tk.geometry.translate(0, lip() - h * .1, 0); add(tk, { jaw: true }); }
       if (o.blades) for (const sd of [1, -1]) {
         add(along([[z0 + w * .1, L * .004, h * .05, yb + h * .6, sd * w * .7], [z0 - w * .1, L * .006, h * .5, yb + h * 1.1, sd * w * .95], [z1 + w * .6, L * .007, h * .3, yb + h * .9, sd * w * 1.05]], 6, flat(look.tooth)), { jaw: true });
         add(along([[z0 + w * .1, L * .004, h * .05, yb + h * 1.7, sd * w * .7], [z0 - w * .1, L * .006, h * .5, yb + h * 1.2, sd * w * .95], [z1 + w * .6, L * .007, h * .3, yb + h * 1.4, sd * w * 1.05]], 6, flat(look.tooth))); }
@@ -141,9 +144,19 @@ function Builder(sp, L, look) {
     finlets(t0, t1, n, col) { for (let i = 0; i < n; i++) { const tt = t0 + (t1 - t0) * i / (n - 1); f.fin(tt, tt + .02, .02, .01, { col }); f.fin(tt, tt + .02, -.018, -.01, { col }); } },
     tail(t, hf, lf, fork, o) {                   // two lobes swept back
       o = o || {}; const z = f.Z(t), h = L * hf, ln = L * lf;
-      for (const sd of [1, -1]) { const big = o.shark && sd > 0 ? 1.4 : o.shark ? .7 : 1, rings = [];
-        for (let i = 0; i <= 6; i++) { const u = i / 6; rings.push([z - ln * u * (1 + fork * u), L * .004 * (1 - u * .7), Math.max(.001, h * .18 * (1 - u) * big + .001), sd * h * big * Math.pow(u, .8) * .95 + (o.lift || 0) * L]); }
+      for (const sd of [1, -1]) { const big = o.shark && sd > 0 ? 1.4 * (o.up || 1) : o.shark ? .7 : 1, lnS = ln * (sd > 0 ? (o.upLen || 1) : 1), rings = [];
+        for (let i = 0; i <= 6; i++) { const u = i / 6; rings.push([z - lnS * u * (1 + fork * u), L * .004 * (1 - u * .7), Math.max(.001, h * .18 * (1 - u) * big + .001), sd * h * big * Math.pow(u, .8) * .95 + (o.lift || 0) * L]); }
         add(along(rings, 6, flat(o.col || C.fin))); }
+    },
+    fluke(t, span, lf) {                         // whale flukes: two horizontal lobes
+      const z = f.Z(t), h = L * span, ln = L * lf;
+      for (const sd of [1, -1]) { const rings = []; for (let i = 0; i <= 6; i++) { const u = i / 6; rings.push([z - ln * u * (1 + .4 * u), Math.max(.001, h * .2 * (1 - u) + .001), L * .006 * (1 - u * .6), 0, sd * h * Math.pow(u, .7)]); } add(along(rings, 6, flat(C.fin))); }
+    },
+    lobes(t, xf, yf, lf, col) {                  // lobe fins: a fleshy stalk with a fin on the end (Rhizodus, coelacanths)
+      const z = f.Z(t), ln = L * lf; for (const sd of [1, -1]) {
+        const a = [sd * L * xf, L * yf, z], b = [sd * (L * xf + ln * .35), L * yf - ln * .3, z - ln * .35];
+        add(tubeAB(a, b, ln * .16, ln * .1, look.skin));
+        const m = along([[b[2] + ln * .05, .004, ln * .1, b[1], b[0]], [b[2] - ln * .3, .004, ln * .3, b[1] - ln * .15, b[0] + sd * ln * .1], [b[2] - ln * .75, .003, .002, b[1] - ln * .3, b[0] + sd * ln * .15]], 6, flat(col || C.fin)); add(m); }
     },
     paddle(t, hf, lf) { const z = f.Z(t), h = L * hf; add(along([[z, L * .006, h, 0], [z - L * lf * .5, L * .006, h * .9, 0], [z - L * lf, L * .004, h * .4, 0]], 8, flat(C.fin))); },
     /* critters: coordinates are fractions of L */
@@ -180,10 +193,24 @@ export const ARCH = {
     f.jaw(.005, .06, .022, .014, { fangs: p.fangs, fangLen: .02 }); f.eye(.04, .014, .012 * (p.eye || 1));
     f.fin(p.crestAt || .2, 1, .03 * (p.crest || 1), .02, { ribbon: true, col: p.crestCol }); f.fin(.45, 1, -.02, -.015, { ribbon: true }); if (!p.noPecs) f.pecs(.12, .03, -.005, .04);
     if (p.frills) for (let i = 0; i < 6; i++) f.spike(.08 + i * .012, .03, p.crestCol || f.C.fin, Math.PI * (.5 + (i % 2))); },
-  shark(f, p) { prof(f, [[0, .006, .008, .006], [.06, .04, .045, .004], [.2, .07, .075], [.4, .075, .08], [.65, .045, .05], [.82, .018, .02], [.88, .012, .014]], p);
-    f.jaw(.08, .18, .045, .025, { drop: -.025, fangs: 6, fangLen: .015 }); f.eye(.1, .015, .016 * (p.eye || 1), p.iris);
-    f.fin(.32, .5, .14, .02); f.fin(.68, .74, .04, .01); f.fin(.62, .7, -.035, -.01); f.pecs(.28, .06, -.05, .2 * (p.pec || 1)); f.tail(.86, .22, .12, .3, { shark: true, lift: .01 });
-    if (p.hammer) f.plates([[-.01, .03, .01, .01], [.01, .16, .012, .01], [.04, .17, .012, .01], [.06, .03, .02, .01]], f.look.skin); },
+  shark(f, p) { const bl = p.blunt || 1;
+    prof(f, [[0, .006 * bl * bl, .008 * bl, .006], [.06, .04 * bl, .045 * bl, .004], [.2, .07, .075], [.4, .075, .08], [.65, .045, .05], [.82, .018, .02], [.88, .012, .014]], p);
+    const jw = p.jaw || 1; f.jaw(.08 * (p.mega ? .6 : 1), .18 + (p.mega ? .04 : 0), .045 * jw, .025 * jw, { drop: -.025, fangs: p.teeth || 6, fangLen: .015 * (p.teethLen || 1) });
+    f.eye(.1, .015, .016 * (p.eye || 1), p.iris);
+    f.fin((p.dorsalAt || .32), (p.dorsalAt || .32) + .18, .14 * (p.dorsal || 1), .02); f.fin(.68, .74, .04, .01); f.fin(.62, .7, -.035, -.01); f.pecs(.28, .06, -.05, .2 * (p.pec || 1));
+    f.tail(.86, .22 * (p.tailH || 1), .12 * (p.tailLen || 1), p.round ? 0 : .3, { shark: !p.round, lift: .01, upLen: p.thresher || 1 });
+    if (p.hammer) f.plates([[-.01, .03, .01, .01], [.01, .16, .012, .01], [.04, .17, .012, .01], [.06, .03, .02, .01]], f.look.skin);
+    if (p.goblin) f.plates([[-.12, .004, .002, .02], [-.06, .02, .008, .016], [.02, .03, .015, .01]], f.look.skin);
+    if (p.barbels) f.barbels(.02, 2, .06);
+    if (p.gills) for (let i = 0; i < p.gills; i++) f.fin(.16 + i * .018, .165 + i * .018, .001, .001); },
+  whale(f, p) { prof(f, [[0, .04, .025, -.012], [.05, .075, .055, -.004], [.2, .095, .08], [.45, .085, .075], [.7, .05, .045], [.85, .02, .02], [.93, .012, .012]], p);
+    f.jaw(-.005, .23, .085, .055, { drop: .01 }); f.eye(.23, -.012, .008, p.iris);
+    f.pecs(.3, .07, -.05, .16); f.fin(.74, .79, .025, .015); f.fluke(.92, .14, .07);
+    if (p.barnacles) for (let i = 0; i < 14; i++) f.spike(.04 + (i % 7) * .05, .006, '#d8d0c0', (i * 1.9) % (Math.PI * 2)); },
+  lobefin(f, p) { prof(f, [[0, .018, .016, -.004], [.05, .045, .035], [.16, .07, .06], [.3, .08, .07], [.55, .07, .062], [.75, .045, .045], [.88, .02, .025], [.95, .01, .015]], p);
+    f.jaw(0, .2, .055, .022, { fangs: 12, fangLen: .016, tusks: .07 }); f.eye(.12, .03, .012, p.iris);
+    f.lobes(.22, .06, -.045, .14); f.lobes(.52, .05, -.05, .1);
+    f.fin(.62, .7, .07, .04); f.fin(.76, .84, .06, .03); f.fin(.68, .78, -.05, -.03); f.tail(.94, .07, .06, 0); },
   puff(f, p) { prof(f, [[0, .025, .025], [.1, .12, .12], [.35, .2, .19], [.6, .16, .15], [.8, .06, .06], [.88, .03, .03]], p);
     f.jaw(-.01, .05, .03, .02); f.eye(.12, .06, .045); f.fin(.68, .8, .06, .03); f.fin(.68, .8, -.06, -.03); f.pecs(.25, .15, .0, .07); f.tail(.86, .08, .06, 0);
     for (let i = 0; i < 26; i++) { const t = .15 + (i % 6) * .1, a = (i * 2.4) % (Math.PI * 2); f.spike(t, .05 * (p.spikes || 1), f.P.back, a); } },
@@ -280,7 +307,7 @@ export function makeCreature(id, opt) {
           if (p.ribbon) x += Math.sin(ph * 2 - z / L * 12) * L * .01;
           if (!critter) {
             const s = Math.max(0, ((eel ? L * .45 : L * .3) - z) / L), env = eel ? s * 1.1 : s * s * 2.2;
-            x += Math.sin(ph - s * (eel ? 10 : 7)) * env * L * (eel ? .12 : .2) * swim;
+            const sw = Math.sin(ph - s * (eel ? 10 : 7)) * env * L * (eel ? .12 : .2) * swim; if (sp.vswim) y += sw * .6; else x += sw;
             y += (Math.sin(ph * 1.3 - s * 6) * thrash * .3 + curl) * env * L * .35;
           }
           a.setXYZ(i, x, y, z);

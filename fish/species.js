@@ -69,6 +69,21 @@ export const FISH = Object.fromEntries([
   S('leviathan', 'Leviathan eel', 'eel', 16, 600, ['abyss'], 'monster', ['#1a1a2a', '#2a2a40', '#5a5a70', '#3a1a2a', '#6a1a2a'], 'scales', { fangs: 10, crest: 1.4, crestCol: '#6a1a2a', frills: true, h: 1.5 }, { glow: true, speed: .5, iris: '#e04040' }),
   S('lanternmother', 'Lanternmother', 'angler', 6, 500, ['abyss'], 'monster', ['#14100c', '#2a2018', '#4a3a2a', '#1a140e', '#2a2018'], 'mottle', { lure: 1.2 }, { glow: true, speed: .5 }),
   S('greathammer', 'Great hammer', 'shark', 5, 350, ['open', 'wreck'], 'monster', ['#3a4a5a', '#6a7a8a', '#e0e0e0', '#3a4a5a', '#4a5a6a'], 'plain', { hammer: true }, { speed: .7, iris: '#101010' }),
+  /* sharks (not monsters) */
+  S('blacktip', 'Blacktip reef shark', 'shark', 1.5, 22, ['shallows', 'open'], 'uncommon', ['#6a6a60', '#a8a89a', '#f0ece0', '#1a1a1a', '#1a1a1a'], 'plain', {}, { iris: '#101010' }),
+  S('nurseshark', 'Nurse shark', 'shark', 2.4, 20, ['shallows', 'kelp'], 'common', ['#7a5a3a', '#9a7a52', '#d8c4a0', '#7a5a3a', '#5a4028'], 'plain', { blunt: 1.6, barbels: true, round: true, dorsalAt: .5, tailLen: 1.6, tailH: .6, eye: .6 }, { iris: '#c8a040' }),
+  S('leopardshark', 'Leopard shark', 'shark', 1.4, 18, ['kelp', 'shallows'], 'common', ['#7a7a6a', '#a8a898', '#e8e4d8', '#7a7a6a', '#2a2a24'], 'bars', { dorsal: .8 }, { iris: '#101010' }),
+  S('dogfish', 'Spiny dogfish', 'shark', .9, 8, ['kelp', 'open'], 'common', ['#4a5058', '#7a8088', '#d8dce0', '#4a5058', '#d8dce0'], 'spots', { dorsal: .7, eye: 1.3 }, { iris: '#40a0a0' }),
+  S('hammerhead', 'Scalloped hammerhead', 'shark', 2.8, 38, ['open', 'shallows'], 'rare', ['#5a6a70', '#8a9aa0', '#eceee8', '#5a6a70', '#4a5a60'], 'plain', { hammer: true, dorsal: 1.4 }, { iris: '#101010' }),
+  S('thresher', 'Thresher shark', 'shark', 3.2, 42, ['open'], 'rare', ['#4a3a5a', '#7a6a8a', '#ece8f0', '#4a3a5a', '#4a3a5a'], 'plain', { thresher: 3.2, eye: 1.5 }, { iris: '#101010' }),
+  S('tigershark', 'Tiger shark', 'shark', 3.5, 48, ['open', 'shallows', 'wreck'], 'rare', ['#5a5a48', '#8a8a6a', '#e8e4d0', '#5a5a48', '#2a2a1a'], 'tiger', { blunt: 1.3, jaw: 1.3, teeth: 8 }, { iris: '#101010' }),
+  S('sixgill', 'Sixgill shark', 'shark', 3.6, 44, ['abyss'], 'rare', ['#3a3a34', '#5a5a50', '#8a8a80', '#3a3a34', '#2a2a24'], 'plain', { dorsalAt: .56, dorsal: .6, eye: 1.6, gills: 6, blunt: 1.3 }, { iris: '#50e0a0' }),
+  S('goblinshark', 'Goblin shark', 'shark', 3, 46, ['abyss'], 'rare', ['#c88a8a', '#d8a0a0', '#ecd0c8', '#b87a7a', '#a06060'], 'plain', { goblin: true, jaw: 1.2, teeth: 10, teethLen: 1.6, dorsal: .6, tailH: .7, eye: .7 }, { iris: '#101010' }),
+  S('lanternshark', 'Lantern shark', 'shark', .4, 9, ['abyss'], 'common', ['#1a1a24', '#2a2a38', '#3a3a50', '#1a1a24', '#2a2a38'], 'plain', { eye: 1.8 }, { glow: true, iris: '#40e0e0' }),
+  /* more MONSTERS */
+  S('palebehemoth', 'Pale Behemoth', 'whale', 27, 900, ['open', 'abyss'], 'monster', ['#4a5a6a', '#7a8a9a', '#c8ccd0', '#4a5a6a', '#9aa4ae'], 'pleats', { barnacles: true }, { speed: .25, vswim: true, iris: '#e0e0a0' }),
+  S('megalodon', 'Megalodon', 'shark', 16, 800, ['open', 'abyss'], 'monster', ['#3a4248', '#6a747a', '#e0e0d8', '#3a4248', '#4a545a'], 'scales', { blunt: 1.7, jaw: 1.8, mega: true, teeth: 14, teethLen: 1.6, eye: .7, dorsal: 1.1 }, { speed: .45, iris: '#101010' }),
+  S('tuskjaw', 'Tuskjaw', 'lobefin', 7, 450, ['kelp', 'wreck'], 'monster', ['#3a3a20', '#6a6a3a', '#b0a878', '#4a4a28', '#2a2a14'], 'scales', {}, { speed: .5, iris: '#e8a020' }),
 ]);
 
 export const CRITTERS = Object.fromEntries([
