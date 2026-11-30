@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Fish models</title>
+<style>
+body{margin:0;background:#0b1214;color:#e8e4d0;font:14px 'Pixelify Sans',monospace}
+header{padding:14px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border-bottom:2px solid #3c5a5e}
+h1{font-size:20px;margin:0 12px 0 0}
+button{font:inherit;background:#0a1a20;color:#e8e4d0;border:2px solid #3c5a5e;padding:6px 12px;cursor:pointer}
+button.on{border-color:#ffd27a;color:#ffd27a}
+#cards{display:flex;flex-wrap:wrap;gap:14px;padding:16px}
+.card{background:#081a20;border:2px solid #3c5a5e;padding:10px 12px}
+.nm{font-size:16px}.sz{font-size:12px;color:#9ab0b0;margin-bottom:6px}
+.row{display:flex;align-items:flex-end;gap:6px}
+canvas{image-rendering:pixelated}
+label{display:flex;gap:6px;align-items:center}
+</style></head><body>
+<header><h1>Fish models</h1>
+<button data-mode="swim" class="on">Swim</button><button data-mode="hooked">Hooked</button><button data-mode="bite">Bite</button><button data-mode="hang">On the line</button><button data-mode="deck">On deck</button>
+<label>Turn <input id="yaw" type="range" min="-90" max="90" value="0"></label>
+<label><input id="close" type="checkbox"> Close-up (same size, finer pixels)</label>
+<label>Zoom <input id="zoom" type="range" min="1" max="4" value="2"></label>
+<span style="color:#9ab0b0">Same renderer and scale as the mercenaries (54 px per metre). The figure is for scale.</span>
+</header>
+<div id="cards"></div>
+<script>/*BUNDLE*/</script>
+</body></html>
