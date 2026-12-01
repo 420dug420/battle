@@ -64,7 +64,7 @@ export class Ocean {
 
 export class Boat {
   constructor(build) { this.build = build; this.stats = boatStats(build); this.x = 20; this.vx = 0; this.throttle = 0; this.fuel = this.stats.fuel; this.hp = this.stats.hp;
-    this.bilge = 0; this.heave = 0; this.pitch = 0; this.vh = 0; this.vp = 0; this.wash = 0; this.swamped = false; this.log = []; }
+    this.tow = 0; this.carry = 0; this.bilge = 0; this.heave = 0; this.pitch = 0; this.vh = 0; this.vp = 0; this.wash = 0; this.swamped = false; this.log = []; }
   place(x) { this.x = x; this.vx = 0; this.vh = this.vp = 0; this.heave = this.pitch = 0; this.slamCd = 2; }
   refit(build) { const f = this.fuel / this.stats.fuel, h = this.hp / this.stats.hp; this.build = build; this.stats = boatStats(build); this.fuel = this.stats.fuel * f; this.hp = this.stats.hp * h; }
   step(dt, O) {
@@ -72,8 +72,8 @@ export class Boat {
     /* drive */
     const can = this.fuel > 0 && !this.swamped, thr = can ? this.throttle : 0;
     const drag = S.accel / (S.speed * S.speed);                         // top speed where thrust = drag
-    const wind = O.windDir * O.wind * .006, cur = Math.sin(this.x * .002 + O.t * .01) * .08;
-    this.vx += (thr * S.accel * (thr < 0 ? .5 : 1) - drag * this.vx * Math.abs(this.vx) + wind + cur) * dt;
+    const wind = O.windDir * O.wind * .0025, cur = Math.sin(this.x * .002 + O.t * .01) * .008;      // a calm boat drifts a little, a gale pushes it
+    this.vx += (thr * S.accel * (thr < 0 ? .5 : 1) - drag * (1 + this.carry) * this.vx * Math.abs(this.vx) + wind + cur + this.tow) * dt;   // tow: a monster pulling the line; carry: a carcass lashed alongside drags
     this.x += this.vx * dt; if (this.x < 4) { this.x = 4; this.vx = Math.max(0, this.vx); } if (this.x > WORLD_END - 5) { this.x = WORLD_END - 5; this.vx = Math.min(0, this.vx); }
     this.fuel = Math.max(0, this.fuel - Math.abs(thr) * S.fuelUse * dt * .05);
     /* ride the waves: heave and pitch spring toward the water under the bow and stern; heavier, steadier hulls lag and soften */

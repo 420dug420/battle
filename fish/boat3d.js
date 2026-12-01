@@ -20,6 +20,9 @@ const TX = {
     T.speckle(900, ['#000', '#2a1a10', '#8a7a60'], .02, .08, 1.3);
     for (let i = 0; i < 14; i++) { const v = Math.random(), u = Math.random() < .5 ? .06 + Math.random() * .2 : .74 + Math.random() * .2; T.line([[u, v], [u + (u < .5 ? .1 : -.1), v + .01]], '#6a3a1a', 1.6); }   // rust weeping down from fittings
     for (let v = .02; v < 1; v += .14) T.line([[0, v], [1, v]], '#3a2a1c', .6);
+    for (let i = 0; i < 70; i++) { const v = Math.random(), u = Math.random() < .5 ? .26 + Math.random() * .05 : .69 + Math.random() * .05; T.line([[u, v], [u + (Math.random() - .5) * .02, v + .03 + Math.random() * .04]], Math.random() < .5 ? '#2a4a22' : '#3a5a2a', 1.4); }   // weed
+    for (let i = 0; i < 160; i++) { const v = Math.random(), u = Math.random() < .5 ? .3 + Math.random() * .12 : .58 + Math.random() * .12; T.ell(u, v, .004 + Math.random() * .004, .006, Math.random() < .6 ? '#b8b0a0' : '#8a8478'); }   // barnacles
+    for (let i = 0; i < 26; i++) { const v = Math.random(), u = .1 + Math.random() * .8; T.line([[u, v], [u + (Math.random() - .5) * .04, v + .02]], '#2a1a10', 2.2); }   // knots and checks in the timber
   }),
   banded: () => mat('banded', 128, 64, T => {
     T.fill('#5a4430'); for (let u = .1; u < .9; u += .035) T.line([[u, 0], [u, 1]], '#3a2a1c', 1);
@@ -57,6 +60,15 @@ function hullLoft(g, H, m) {
   const mesh = new Mesh(loftGeometry(rings, 18, { sub: 1, rotX: Math.PI / 2 }), m); g.add(mesh);
   return z => { const f = z / H.len; for (let i = 1; i < fr.length; i++) if (f <= fr[i]) { const t = (f - fr[i - 1]) / (fr[i] - fr[i - 1]); return { w: H.B * (wd[i - 1] + (wd[i] - wd[i - 1]) * t), top: H.top + (ta[i - 1] + (ta[i] - ta[i - 1]) * t) * H.bowRise }; } return { w: .05, top: H.top + .5 * H.bowRise }; };
 }
+
+
+const TAU = Math.PI * 2;
+/* a flat ring of short tubes (rope coil, life ring) in the plane through centre c with the given axis: 'x' (faces the camera), 'y' (lies flat) */
+function ring(g, c, r, axis, col, th, n, col2) { for (let i = 0; i < (n || 12); i++) { const a0 = i / (n || 12) * TAU, a1 = (i + 1) / (n || 12) * TAU, P = a => axis === 'x' ? [c[0], c[1] + Math.sin(a) * r, c[2] + Math.cos(a) * r] : [c[0] + Math.sin(a) * r, c[1], c[2] + Math.cos(a) * r];
+  tube(g, P(a0), P(a1), th, th, col2 && i % 3 === 0 ? col2 : col, 5); } }
+function barrel(g, x, z, h, r, col, band) { const m = new Mesh(loftGeometry([{ y: 0, rx: r * .92, rz: r * .92 }, { y: h * .5, rx: r, rz: r }, { y: h, rx: r * .92, rz: r * .92 }], 10, { sub: 0 }), flat(col)); m.position.set(x, 0, z); g.add(m);
+  for (const f of [.2, .8]) { const b = new Mesh(loftGeometry([{ y: 0, rx: r * (f < .5 ? .96 : .96) + .02, rz: r * .96 + .02 }, { y: .05, rx: r * .96 + .02, rz: r * .96 + .02 }], 10, { sub: 0 }), flat(band)); b.position.set(x, h * f, z); g.add(b); } }
+function ladderOn(g, x, z, y0, y1, col) { for (const dz of [-.18, .18]) tube(g, [x, y0, z + dz], [x, y1, z + dz], .022, .022, col, 5); for (let y = y0 + .2; y < y1 - .05; y += .3) tube(g, [x, y, z - .18], [x, y, z + .18], .018, .018, col, 5); }
 
 /* ---------- the boat ---------- */
 const HULLS = {
@@ -139,6 +151,30 @@ export function buildBoat(b) {
   const ak = tierOf(b, 'armor').k;
   if (ak !== 'none') for (const sd of [1, -1]) for (let i = 0; i < 7; i++) { const z = Z(-.38 + i * .11), a = at(z); box(g, .04, .5, L * .1, TX.iron, sd * (a.w + .02), H.water - .05, z); }
   if (ak === 'ram') { const rz = Z(.5); const ram = new Mesh(loftGeometry([{ y: 0, rx: .25, rz: .3 }, { y: 1.1, rx: .02, rz: .05 }], 6, { sub: 0, rotX: Math.PI / 2 }), TX.iron); ram.position.set(0, H.water + .1, rz - .3); g.add(ram); }
+
+  /* ---------- collision layout (read by player.js) and the climbing gear ---------- */
+  const z0w = info.walk.z0, z1w = info.walk.z1, rt = z => at(z).top, roofY = ch + .1, y2 = cab === 'bridge' ? roofY + 1.38 : null;
+  const solids = [{ z0: -L, z1: z0w, y1: rt(z0w) }, { z0: z1w, z1: L, y1: rt(z1w) }], plats = [{ z0: z0w, z1: z1w, y: 0 }, { z0: -L * .5, z1: z0w + .22, y: rt(z0w) }, { z0: z1w - .22, z1: L * .5, y: rt(z1w) },
+    { z0: cz - cl / 2 - .15, z1: cz + cl / 2 + .15, y: roofY }];
+  const rows = Math.ceil(np / 3); for (let r = 0; r < rows; r++) { const top = .3 + r * .58 + .275, a = { z0: pz0 - .4, z1: pz0 + .4 }; if (r === 0) solids.push({ z0: a.z0, z1: a.z1, y1: top }); plats.push({ z0: a.z0, z1: a.z1, y: top }); }
+  const lz1 = cz + cl / 2 - .32, ladders = [{ z: lz1, y0: 0, y1: roofY, out: -1 }];
+  ladderOn(g, near * (cw / 2 + .04), lz1, 0, roofY, '#7a6a50');
+  if (y2) { const bz0 = cz + cl * .1 - cl * .35, bz1 = cz + cl * .1 + cl * .35, lz2 = bz0 + .55; plats.push({ z0: bz0, z1: bz1, y: y2 }); ladders.push({ z: lz2, y0: roofY, y1: y2, out: 1 }); ladderOn(g, near * (cw * .45 + .04), lz2, roofY, y2, '#7a6a50'); }
+  info.windows = [{ z0: cz - cl / 2 + cl * .08, z1: cz - cl / 2 + cl * .42, y0: ch * .5, y1: ch * .82 }, { z0: cz - cl / 2 + cl * .58, z1: cz - cl / 2 + cl * .92, y0: ch * .5, y1: ch * .82 }];
+  const bz = -L / 2 - .12;                                                                                                          // boarding ladder hanging off the stern
+  for (const dx of [-.3, .3]) tube(g, [dx, rt(-L * .48) + .1, bz], [dx, H.water - 1.2, bz - .05], .02, .02, '#8a7a5a', 5);
+  for (let y = H.water - 1; y < rt(-L * .48); y += .3) tube(g, [-.3, y, bz - .02], [.3, y, bz - .02], .018, .018, '#8a7a5a', 5);
+  info.col = { solids, plats, ladders, halfLen: L / 2, walk0: z0w, walk1: z1w, hang: rt(0), board: { z: -L / 2 + .5 }, roofY, roof2: y2 };
+  /* deck dressing: life ring on the wheelhouse wall, coils of rope, barrels, a bow anchor, bollards, a vent, nav light, a tattered flag */
+  ring(g, [near * (cw / 2 + .05), 1.55, cz - cl * .05], .27, 'x', '#e8e0d0', .05, 12, '#c83a2a');
+  ring(g, [near * 1.55, .06, Z(-.3)], .3, 'y', '#a89868', .035, 12); ring(g, [near * 1.55, .12, Z(-.3)], .22, 'y', '#a89868', .035, 12); ring(g, [near * 1.6, .06, Z(.22)], .26, 'y', '#a89868', .03, 12);
+  barrel(g, near * 1.7, Z(.3), .8, .3, '#4a3a2a', '#2a2a2a'); barrel(g, near * 1.4, Z(.33), .7, .26, '#3a4a5a', '#2a2a2a');
+  { const az = Z(.43), a = at(az), ax = near * (a.w * .98); tube(g, [ax, a.top - .1, az], [ax, a.top - .9, az], .035, .035, '#2a2a2a', 5); tube(g, [ax, a.top - .9, az - .3], [ax, a.top - .9, az + .3], .035, .035, '#2a2a2a', 5);
+    tube(g, [ax, a.top - .9, az - .3], [ax, a.top - .6, az - .38], .03, .03, '#2a2a2a', 5); tube(g, [ax, a.top - .9, az + .3], [ax, a.top - .6, az + .38], .03, .03, '#2a2a2a', 5); ring(g, [ax, a.top - .02, az], .09, 'x', '#2a2a2a', .018, 8); }
+  for (const z of [Z(-.46), Z(.44)]) { const a = at(z); tube(g, [near * a.w * .9, a.top, z], [near * a.w * .9, a.top + .2, z], .06, .07, '#2a2a2a', 6); }
+  tube(g, [near * .9, 0, Z(.22)], [near * .9, .55, Z(.22)], .07, .07, '#5a5a50', 6); box(g, .28, .12, .22, '#5a5a50', near * .9, .62, Z(.22));
+  box(g, .1, .1, .1, '#2ac84a', near * (cw / 2 + .05), ch * .9, cz + cl / 2 - .1); info.lights.push({ y: ch * .9, z: cz + cl / 2 - .1, r: 2.2 });
+  box(g, .02, .38, .8, '#14100c', 0, mh - .28, mz - .5, 0, 0, .06); box(g, .021, .2, .3, '#a02a20', 0, mh - .2, mz - .3);
   /* bounds */
   g.updateMatrixWorld(true); const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9], v = new Vector3();
   g.traverse(o => { if (!o.isMesh) return; const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); mn[0] = Math.min(mn[0], v.x); mn[1] = Math.min(mn[1], v.y); mn[2] = Math.min(mn[2], v.z); mx[0] = Math.max(mx[0], v.x); mx[1] = Math.max(mx[1], v.y); mx[2] = Math.max(mx[2], v.z); } });

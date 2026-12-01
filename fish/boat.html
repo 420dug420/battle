@@ -1,21 +1,43 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Boat and ocean</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Horror fishing: the boat</title>
 <style>
-body{margin:0;background:#070b0d;color:#e8e4d0;font:14px 'Pixelify Sans',monospace}
+body{margin:0;background:#050809;color:#e8e4d0;font:14px 'Pixelify Sans',monospace}
 #wrap{display:flex;flex-wrap:wrap;gap:12px;padding:12px;align-items:flex-start}
-#stage{image-rendering:pixelated;flex:3 1 640px;min-width:0;max-width:1440px;border:2px solid #3c5a5e;height:auto}
+#stage{image-rendering:pixelated;flex:3 1 640px;min-width:0;max-width:1440px;border:2px solid #3c5a5e;height:auto;background:#000}
 #panel{flex:1 1 300px;min-width:0;max-height:calc(100vh - 24px);overflow:auto}
-h2{margin:0 0 8px;font-size:18px}
+#side{flex:0 1 270px;min-width:240px;font-size:12px;line-height:1.5}
+h2{margin:0 0 8px;font-size:18px}h3{margin:12px 0 4px;font-size:14px;color:#ffd27a}
 .st{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin-bottom:10px;font-size:13px}.st span{color:#9ab0b0}
 .slot{margin-bottom:8px}.sn{color:#ffd27a;font-size:13px;margin-bottom:3px}
 button{font:inherit;font-size:12px;background:#0a1a20;color:#e8e4d0;border:2px solid #3c5a5e;padding:4px 8px;margin:0 4px 4px 0;cursor:pointer;text-align:left}
 button small{display:block;color:#9ab0b0;font-size:10px}
-button.on{border-color:#ffd27a;color:#ffd27a}
+button.on{border-color:#ffd27a;color:#ffd27a}button.lock{opacity:.45}
+.k{display:inline-block;min-width:16px;padding:0 4px;border:1px solid #3c5a5e;background:#0a1a20;color:#ffd27a;text-align:center;margin-right:4px}
+.note{color:#9ab0b0;font-size:11px;margin-top:4px}
 #ctl{padding:0 12px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 </style></head><body>
-<div id="wrap"><canvas id="stage"></canvas><div id="panel"></div></div>
-<div id="ctl"><span>Weather:</span><span id="sea"></span><label>Time <input id="tod" type="range" min="0" max="24" step=".25" value="7"></label>
+<div id="wrap"><canvas id="stage" tabindex="0"></canvas>
+<div id="side">
+<h2>Controls</h2>
+<div><span class="k">A</span><span class="k">D</span> walk · <span class="k">Shift</span> run · <span class="k">Space</span> jump</div>
+<div><span class="k">W</span> climb a ladder (on the wheelhouse wall), climb aboard from the sea</div>
+<div>Jump onto the pots, over the rail and into the sea. Swim <span class="k">A</span><span class="k">D</span>, then <span class="k">W</span> at the boat.</div>
+<div><span class="k">E</span> use: helm (A/D throttle, S stop), pump (hold), pots, winch, sell at the quay</div>
+<h3>Rod</h3>
+<div><span class="k">R</span> take or stow the rod · <span class="k">Q</span> bait · hold <span class="k">F</span> to charge a cast, release to throw</div>
+<div>While the line is out: <span class="k">Space</span> reels in, <span class="k">S</span> sinks it deeper. A bite: <span class="k">Space</span> to strike.</div>
+<div>Fight: hold <span class="k">Space</span> to reel while it rests, let go when it runs, <span class="k">A</span>/<span class="k">D</span> against its direction. Over the red and the line snaps, and that fish flees the area.</div>
+<h3>Crab pots</h3>
+<div><span class="k">E</span> at the pot stack: tie (<span class="k">W</span><span class="k">A</span><span class="k">S</span><span class="k">D</span>), bait (<span class="k">1</span>-<span class="k">5</span>, hold <span class="k">E</span>), heave (<span class="k">E</span>). <span class="k">E</span> at the winch near a buoy: crank <span class="k">A</span> <span class="k">D</span> <span class="k">A</span> <span class="k">D</span>.</div>
+<div><span class="k">C</span> pot cam · <span class="k">[</span> <span class="k">]</span> switch pot</div>
+<h3>Monster</h3>
+<div>While you fight a fish, something may take it. <span class="k">H</span> throws a harpoon (the mate throws too). Kill it and tow it to the quay.</div>
+</div>
+<div id="panel"></div></div>
+<div id="ctl"><b id="gold" style="color:#ffd27a"></b><span>Weather:</span><span id="sea"></span><label>Time <input id="tod" type="range" min="0" max="24" step=".25" value="7"></label>
 <label>Speed <select id="spd"><option value="1">1×</option><option value="5">5×</option><option value="20">20×</option></select></label>
-<span style="color:#9ab0b0">Upgrade prices are shown; switching is free here for testing.</span></div>
+<label>Go to <select id="goto"><option value="-1">...</option><option value="20">Harbour</option><option value="100">Shallows</option><option value="250">Kelp</option><option value="650">Open sea</option><option value="1050">Wreck</option><option value="1700">The Deep</option></select></label>
+<label><input type="checkbox" id="free"> free upgrades</label><button id="gold1">+1000 G</button><button id="sumon">Summon Ironmaw</button><button id="sumon2">Summon Megalodon</button></div>
+<div style="padding:0 12px 12px"><h3>Bait shop</h3><div id="shop"></div></div>
 <script>/*BUNDLE*/</script>
 </body></html>

@@ -67,3 +67,13 @@ Every new pose or motion ships with its Animator setup (see CLAUDE.md).
 - Drops: every chest gives each player an item; tank 6%, elite 30%, knight 60%, general 100% per player (bosses roll luckier). Per player, auto-collected.
 - Choice made without asking: run loot works like run gold. Leaving keeps it, dying loses it.
 - Bag holds 30; a find into a full bag sells on the spot. Sell from the bag (B, or the button on the Tab sheet).
+
+## Horror fishing game (built 2026-11-30, page `fish/boat.html`, code in `fish/`)
+Side view on a boat. Project War is shelved on branch `archive/side-scroller`; its mercenary rig, Animator and fish library are reused.
+- **Player** (`player.js`, no DOM): walk, run, jump, stand on crates/rails/the wheelhouse roof, climb ladders (W/S), go over the rail, swim, haul back aboard at the stern ladder (auto-rescue after 12 s). Layout comes from `info.col` built in `boat3d.js`.
+- **Fishing** (`fishing.js`, no DOM): a living sea of fish and crawlers around the boat; baits (worm, shrimp, cut, chum, lure, live) with appeal by species; crab pots with five minigames (tie, bait, heave, soak, haul); rod with cast charge, wait, bite, fight (tension, stamina, run/surge/dive, snap makes the fish flee); hold, freshness, selling at the quay.
+- **Monster**: rare, more likely in the abyss, at night, with live bait. It takes the hooked fish, tows the boat, slams the hull; crew harpoons (cap, bleed) plus reeling kill it; the carcass is towed to the quay.
+- **Art** (`seaart.js`): sky, horizon, water volume per biome, surface, weather, grade. **Boat** (`boat3d.js`): hull textures, dressing.
+- **Animations** (CLAUDE.md rule, all four parts done): climb, swim, cast, reel, brace, haul, harpoon, with built-ins and Animator entries.
+- **Controls**: A/D walk, Shift run, Space jump, W ladder/climb aboard, E use (helm/pump/pots/winch/sell), R rod, Q/Z bait, hold F to charge a cast, Space strikes and reels, S sinks the lure, H harpoon, C pot cam, [ ] switch pot.
+- **Not built**: rival boats and boarders, a wheelhouse interior, saving progress.

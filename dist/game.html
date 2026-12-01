@@ -15465,8 +15465,66 @@ void main(){
   };
   var STATE_TWO = { two: true, grip: 0.12 };
   var env = (u) => u < 0.25 ? u / 0.25 : Math.max(0, 1 - (u - 0.25) / 0.75);
+  var FISH_PERIOD = { climb: 0.9, swim: 1.2, reel: 0.6, brace: 1.1, haul: 1 };
+  var FISH_LOOP = {
+    climb: [
+      P({ w: 1, py: -0.03, pel: [10, 0, 0], head: [-16, 0], hand: [-0.1, 0.98, 0.3], blade: [0, -0.6, 0.5], far: [0.12, 0.5, 0.32], legN: [-52, 0, 94, 0, 0], legF: [16, 0, 36, 0, 0] }),
+      P({ w: 1, py: 0, pel: [10, 0, 0], head: [-16, 0], hand: [-0.1, 0.6, 0.3], blade: [0, -0.6, 0.5], far: [0.12, 0.98, 0.3], legN: [14, 0, 40, 0, 0], legF: [-54, 0, 96, 0, 0] })
+    ],
+    swim: [
+      P({ w: 1, py: -0.1, pel: [22, 0, 0], head: [-10, 0], hand: [-0.1, 0.34, 0.62], blade: [0, -0.2, 0.9], far: [0.14, 0.06, 0.1], legN: [-36, 0, 70, 0, 0], legF: [14, 0, 30, 0, 0] }),
+      P({ w: 1, py: -0.1, pel: [22, 0, 0], head: [-10, 0], hand: [-0.1, 0.02, 0.14], blade: [0, -0.2, 0.9], far: [0.14, 0.4, 0.62], legN: [12, 0, 30, 0, 0], legF: [-38, 0, 72, 0, 0] })
+    ],
+    reel: [0, 1, 2, 3].map((i15) => {
+      const a = i15 * Math.PI / 2;
+      return P({ w: 1, py: -0.03, pel: [-6, -8, 0], head: [-2, 0], hand: [-0.18, 0.4, 0.44], blade: [0, 0.6, 1], far: [0.2, 0.3 + Math.sin(a) * 0.08, 0.36 + Math.cos(a) * 0.08], legN: [-36, 0, 46, 0, 0], legF: [30, 0, 40, 0, 0] });
+    }),
+    brace: [
+      P({ w: 1, py: -0.06, pel: [-16, -8, 0], head: [4, 0], hand: [-0.18, 0.44, 0.38], blade: [0, 0.95, 0.9], far: [0.2, 0.3, 0.3], legN: [-48, 0, 58, 0, 0], legF: [40, 0, 48, 0, 0] }),
+      P({ w: 1, py: -0.08, pel: [-20, -10, 1], head: [6, 0], hand: [-0.18, 0.46, 0.34], blade: [0, 1.05, 0.9], far: [0.2, 0.32, 0.28], legN: [-50, 0, 62, 0, 0], legF: [42, 0, 52, 0, 0] })
+    ],
+    haul: [
+      P({ w: 1, py: -0.06, pel: [-18, -12, 0], head: [4, 0], hand: [-0.15, 0.3, 0.54], blade: [0, -0.5, 0.8], far: [0.15, 0.56, 0.38], legN: [-44, 0, 54, 0, 0], legF: [36, 0, 46, 0, 0] }),
+      P({ w: 1, py: -0.04, pel: [-8, -6, 0], head: [2, 0], hand: [-0.15, 0.58, 0.34], blade: [0, -0.5, 0.8], far: [0.15, 0.28, 0.56], legN: [-40, 0, 50, 0, 0], legF: [32, 0, 42, 0, 0] })
+    ]
+  };
+  var FISH_SEQ = {
+    cast: [
+      [0, null],
+      [0.4, P({ w: 1, py: -0.04, pel: [-10, -22, 0], head: [-4, 0], hand: [-0.2, 0.78, -0.08], blade: [0, 1, -0.45], far: [0.2, 0.5, 0.05], legN: [-34, 0, 44, 0, 0], legF: [30, 0, 38, 0, 0] })],
+      [0.58, P({ w: 1, py: -0.05, pel: [10, 16, 0], head: [2, 0], hand: [-0.2, 0.5, 0.5], blade: [0, 0.35, 1], far: [0.2, 0.45, 0.4], legN: [-38, 0, 48, 0, 0], legF: [34, 0, 40, 0, 0] })],
+      [0.78, P({ w: 1, py: -0.03, pel: [6, 8, 0], head: [0, 0], hand: [-0.2, 0.4, 0.46], blade: [0, 0.1, 1], far: [0.2, 0.35, 0.36], legN: [-30, 0, 40, 0, 0], legF: [26, 0, 34, 0, 0] })],
+      [1, null]
+    ],
+    harpoon: [
+      [0, null],
+      [0.35, P({ w: 1, py: -0.05, pel: [-6, -36, 0], head: [-4, 0], hand: [-0.2, 0.74, -0.2], blade: [0, 0.7, -0.7], far: [0.3, 0.5, 0.3], legN: [-44, 0, 54, 0, 0], legF: [38, 0, 46, 0, 0] })],
+      [0.55, P({ w: 1, py: -0.06, pel: [16, 34, 0], head: [4, 0], hand: [-0.15, 0.6, 0.58], blade: [0, 0.12, 1], far: [0.3, 0.4, 0.2], legN: [-50, 0, 58, 0, 0], legF: [42, 0, 46, 0, 0] })],
+      [0.8, P({ w: 1, py: -0.04, pel: [10, 18, 0], head: [2, 0], hand: [-0.15, 0.45, 0.5], blade: [0, 0, 1], far: [0.3, 0.3, 0.2], legN: [-36, 0, 44, 0, 0], legF: [30, 0, 36, 0, 0] })],
+      [1, null]
+    ]
+  };
+  var fishTwo = (a, f) => f.two ? Object.assign({}, a, STATE_TWO, { hand: [0, a.hand[1] - 0.2, a.hand[2] - 0.05] }) : a;
+  function fishSeq(S, u, f) {
+    const idle = f.two ? KEYS.idleTwo[0] : KEYS.idle1[0], pp2 = (q) => fishTwo(q || idle, f);
+    let i15 = 0;
+    while (i15 < S.length - 2 && u > S[i15 + 1][0]) i15++;
+    const a = S[i15], b = S[i15 + 1], t = Math.max(0, Math.min(1, (u - a[0]) / Math.max(1e-6, b[0] - a[0])));
+    return lerpP(pp2(a[1]), pp2(b[1]), t * t * (3 - 2 * t));
+  }
   M3.statePose = function(f) {
     const st = f.st, two = f.two ? 2 : 1, k = st.kind, u = Math.max(0, Math.min(1, st.u || 0));
+    if (FISH_PERIOD[k]) {
+      const LF = CLOOP[k + two];
+      if (LF) return loopSample(LF, st.u || 0);
+      const K = FISH_LOOP[k];
+      return fishTwo(sample(K, ((st.u || 0) / FISH_PERIOD[k] % 1 + 1) % 1 * K.length, true), f);
+    }
+    if (k === "cast" || k === "harpoon") {
+      const CF = ONE[k + two];
+      if (CF) return sampleT(CF.keys, CF.T, u * CF.len);
+      return fishSeq(FISH_SEQ[k], u, f);
+    }
     if (k === "launched") {
       const LL = CLOOP["launched" + two];
       if (LL) return loopSample(LL, st.u || 0);
@@ -15876,7 +15934,7 @@ void main(){
         V.push(V[0]);
       }
       ONE[typ + (two ? 2 : 1)] = { keys, T, len: L, c: typ === "grab" ? null : Math.max(1, Math.min(L - 2, def.contact || Math.round(L * 0.4))), V, vm: !!def.vm && V.some(Boolean), dur: 0.5 };
-    } else if (typ === "hurt" || typ === "dying" || typ === "falling" || typ === "clash" || typ === "parry" || typ === "dash" || typ === "jump" || typ === "shoot" || typ === "bash" || typ === "charge" || typ === "secondwind" || typ === "whirl" || typ === "hookthrow") {
+    } else if (typ === "hurt" || typ === "dying" || typ === "falling" || typ === "clash" || typ === "parry" || typ === "dash" || typ === "jump" || typ === "shoot" || typ === "bash" || typ === "charge" || typ === "secondwind" || typ === "whirl" || typ === "hookthrow" || typ === "cast" || typ === "harpoon") {
       const L = def.len || 60;
       for (const k of ks2) add(k, k.f);
       if (T[0] > 0) {
@@ -15884,14 +15942,14 @@ void main(){
         T.unshift(0);
       }
       if (T[T.length - 1] < L) {
-        keys.push(typ === "hurt" || typ === "clash" || typ === "parry" || typ === "shoot" || typ === "bash" || typ === "secondwind" || typ === "hookthrow" ? M3.buildPose(ks2[0], two) : keys[keys.length - 1]);
+        keys.push(typ === "hurt" || typ === "clash" || typ === "parry" || typ === "shoot" || typ === "bash" || typ === "secondwind" || typ === "hookthrow" || typ === "cast" || typ === "harpoon" ? M3.buildPose(ks2[0], two) : keys[keys.length - 1]);
         T.push(L);
       }
       if (keys.length < 2) {
         keys.push(keys[0]);
         T.push(L);
       }
-      ONE[typ + (two ? 2 : 1)] = { keys, T, len: L, dur: def.loop || { hurt: 0.3, dying: 0.35, falling: 0.5, clash: 0.34, parry: 0.3, dash: 0.22, jump: 0.6, shoot: 0.25, bash: 0.42, charge: 0.45, secondwind: 0.5, whirl: 0.55, hookthrow: 0.6 }[typ] };
+      ONE[typ + (two ? 2 : 1)] = { keys, T, len: L, dur: def.loop || { hurt: 0.3, dying: 0.35, falling: 0.5, clash: 0.34, parry: 0.3, dash: 0.22, jump: 0.6, shoot: 0.25, bash: 0.42, charge: 0.45, secondwind: 0.5, whirl: 0.55, hookthrow: 0.6, cast: 0.8, harpoon: 0.7 }[typ] };
     } else {
       const L = def.len || 60;
       for (const k of ks2) add(k, k.f);
@@ -15901,7 +15959,7 @@ void main(){
       }
       keys.push(M3.buildPose(ks2[0], two));
       T.push(L);
-      CLOOP[typ + (two ? 2 : 1)] = { keys, T, len: L, period: def.loop || { idle: 3, shieldup: 1.2, launched: 1, block: 1.2, stun: 1.333, picklock: 1, strut: 0.55 }[typ] || 0.55 };
+      CLOOP[typ + (two ? 2 : 1)] = { keys, T, len: L, period: def.loop || { idle: 3, shieldup: 1.2, launched: 1, block: 1.2, stun: 1.333, picklock: 1, strut: 0.55, climb: 0.9, swim: 1.2, reel: 0.6, brace: 1.1, haul: 1 }[typ] || 0.55 };
     }
     return true;
   };

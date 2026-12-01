@@ -2,6 +2,9 @@
 import { SLOTS, SLOT_KEYS, newBoat, boatStats, upgradeCost } from './boatdata.js';
 import { Ocean, Boat, SEA, seabed, regionAt, WORLD_END } from './ocean.js';
 import { FISH, CRITTERS } from './species.js';
+import { newPlayer, stepPlayer, nearLadder, JUMP } from './player.js';
+import { Fishing, Life, appeal, BAITS, rankOf, itemValue } from './fishing.js';
+const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 let fails = 0; const assert = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
 { const b = newBoat(), s0 = boatStats(b); assert(s0.len === 14 && s0.pots === 2 && !s0.radio, 'starts as the old crabber');
   for (const k of SLOT_KEYS) assert(SLOTS[k].tiers.length === 3 && SLOTS[k].tiers[0].cost === 0, k + ': three tiers, first is free');
@@ -24,4 +27,39 @@ let fails = 0; const assert = (c, m) => { if (!c) { fails++; console.log('FAIL',
 { const ids = Object.keys(FISH); assert(ids.length >= 50 && Object.keys(CRITTERS).length >= 10, 'species counts');
   for (const s of [...Object.values(FISH), ...Object.values(CRITTERS)]) assert(s.len > 0 && s.value > 0 && s.biomes.length && s.pal.length >= 4, 'species data ' + s.id);
   console.log('PASS species data'); }
+
+/* ---------- the person on the boat (a layout shaped like info.col: deck, a crate stack, a cabin with a ladder and a roof) ---------- */
+{ const col = { halfLen: 7, solids: [{ z0: -5.6, z1: -4.4, y1: 1 }, { z0: -7.4, z1: -7, y1: 1 }], plats: [{ z0: -7.4, z1: 7.4, y: 0 }, { z0: -5.6, z1: -4.4, y: 1 }, { z0: 1, z1: 3, y: 2.3 }], ladders: [{ z: 3.2, y0: 0, y1: 2.3, out: -1 }], board: { z: -7 } };
+  const run = (P, inp, secs, env) => { for (let i = 0; i < secs * 60; i++) { stepPlayer(P, typeof inp === 'function' ? inp(i) : inp, 1 / 60, col, env || { boatX: 100 }); } return P; };
+  let P = newPlayer(0); run(P, { dir: 1 }, 1); assert(P.z > 1.5 && P.ground && P.y === 0, 'walks along the deck');
+  P = newPlayer(0); run(P, i => ({ jump: i === 0 }), .25); assert(P.y > .5 && !P.ground, 'jump leaves the deck'); run(P, {}, 1); assert(P.ground && P.y === 0, 'and lands again');
+  P = newPlayer(-3.5); run(P, { dir: -1 }, 1); assert(P.z > -4.4 + .2 || P.y >= 1, 'a crate stack blocks the way unless you climb it');
+  P = newPlayer(-3.5); run(P, i => ({ dir: -1, jump: i === 12 }), .9); assert(P.y >= 1 - 1e-6 && P.ground && P.z < -4.4, 'jump onto the crates: standing on top (y ' + P.y.toFixed(2) + ', z ' + P.z.toFixed(2) + ')');
+  P = newPlayer(3.2); assert(nearLadder(col, P), 'ladder is found'); run(P, { up: true }, 2); assert(P.mode === 'walk' && Math.abs(P.y - 2.3) < .01 && P.ground, 'climbs the ladder and steps onto the roof');
+  P = newPlayer(2); P.y = 2.3; P.ground = true; run(P, { dir: 1 }, 1.5); assert(P.y === 0 || P.mode === 'swim' || P.y < 2.3, 'walking off the roof drops you');
+  P = newPlayer(-6); run(P, i => ({ dir: -1, jump: i === 0 }), 2.2); assert(P.mode === 'swim', 'going over the stern puts you in the water (mode ' + P.mode + ')');
+  run(P, { up: true, dir: 0 }, 3); assert(P.mode === 'walk', 'W at the stern gets you back aboard (mode ' + P.mode + ')');
+  console.log('PASS player: walk, jump, crates, ladder, roof, overboard, board'); }
+
+/* ---------- fishing: the sea's life, pots, the rod, the monster ---------- */
+{ const O = new Ocean(7), ba = newBoat(); ba.harpoon = 2; const B = new Boat(ba); B.place(700); const F = new Fishing(O, B, 5); F.equip(); const ctx = { tip: { x: 700, h: 2.5 }, face: 1 };
+  assert(F.gold === 600 && F.rod.st === 'ready', 'start gold, rod ready after equip');
+  const wc = Object.keys(BAITS).length; assert(wc >= 6 && BAITS.worm && BAITS.chum && BAITS.live, 'baits table');
+  assert(appeal(BAITS.worm, FISH.mullet || Object.values(FISH)[0]) >= 0, 'appeal is a number');
+  const L = new Life(mulberry(3)); for (let i = 0; i < 600; i++) L.step(1 / 10, [700], []); assert(L.fish.length >= 10 && L.crawl.length >= 5, 'the sea fills up around the boat: ' + L.fish.length + ' fish, ' + L.crawl.length + ' crawlers');
+  /* rod: a bot casts, hooks and fights; something is caught or the line parts, and the state returns to ready */
+  const bot = (R, inp) => { inp.reel = R.mode === 'rest' || (R.mode === 'run' && R.T < .42) || R.T < .35; inp.lean = -R.dir; };
+  let fought = false, outcomes = 0;
+  for (let i = 0; i < 60 * 900 && outcomes < 2; i++) { const R = F.rod, inp = {}; if (R.st === 'ready') inp.charge = true; if (R.st === 'charging') inp.charge = R.chargeT < .7; if (R.st === 'bite') inp.hook = true; if (R.st === 'fight') { fought = true; bot(R, inp); } const was = R.st; F.step(1 / 60, ctx, inp); if (was === 'fight' && F.rod.st !== 'fight') outcomes++; }
+  assert(fought, 'a bite turned into a fight'); assert(F.stats.caught >= 1 || F.msgs.some(m => /SNAPS|slipped/.test(m.text)), 'the fight ends in a catch or a lost fish');
+  const g0 = F.gold; if (F.hold.length) { B.place(10); B.vx = 0; assert(F.sell() >= 0 && F.gold >= g0, 'selling at the quay pays'); B.place(700); }
+  /* monster: force one on a hooked fish, harpoon and reel it dead, tow the carcass to the quay */
+  for (let i = 0; i < 60 * 900 && F.rod.st !== 'fight'; i++) { const R = F.rod, inp = {}; if (R.st === 'ready') inp.charge = true; if (R.st === 'charging') inp.charge = R.chargeT < .7; if (R.st === 'bite') inp.hook = true; F.step(1 / 60, ctx, inp); }
+  assert(F.rod.st === 'fight' && F.forceMonster('ironmaw') && F.monster && F.monster.hp > 400, 'a monster takes the hooked fish');
+  let n = 0, thrown = 0; for (let i = 0; i < 60 * 300 && F.monster; i++) { const R = F.rod, inp = {}; if (R.st === 'fight') { bot(R, inp); if (i % 90 === 0 && F.throwHarpoon('player', ctx)) thrown++; } F.step(1 / 60, ctx, inp); B.vx = 0; n++; }
+  assert(F.stats && (F.carcass || !F.monster), 'the monster fight resolves (' + (n / 60).toFixed(0) + ' s, ' + thrown + ' harpoons)');
+  assert(F.harpStuck <= F.harpCap(), 'never more harpoons stuck than the cap');
+  if (F.carcass) { assert(B.carry > 0, 'a towed carcass slows the boat'); B.place(10); B.vx = 0; const g1 = F.gold; F.sell(); assert(F.gold > g1 && !F.carcass, 'the trophy sells at the quay'); }
+  assert(rankOf('normal').size === 1 && itemValue({ value: 100, rarity: 'common', t0: 0 }, 0, { fresh: 1 }) === 100 && itemValue({ value: 100, rarity: 'common', t0: 0 }, 1e6, { fresh: 1 }) === 30, 'a catch is worth full price fresh and loses value as it spoils, down to 30%');
+  console.log('PASS fishing: life, rod fight, monster, harpoons, carcass, sell'); }
 if (fails) { console.log(fails + ' FAILED'); process.exit(1); } else console.log('ALL FISH TESTS PASSED');
