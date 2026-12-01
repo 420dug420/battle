@@ -218,8 +218,8 @@ export class Fishing {
     if (R.st === 'stowed') { R.castU = 0; return; }
     if (R.st === 'ready') { R.castU = 0; R.moving = false; if (inp.charge && !this.mg) { if (R.bait !== 'lure' && R.bait !== 'live' && !(this.baits[R.bait] > 0)) { const l = this.baitList(); R.bait = l[0] || 'lure'; } if (!this.useBait(R.bait)) { R.bait = 'lure'; } R.st = 'charging'; R.charge = 0; R.chargeT = 0; } return; }
     if (R.st === 'charging') { R.chargeT += dt; R.charge = Math.min(1, R.chargeT / 1.1); R.castU = .4 * Math.min(1, R.chargeT / .35);
-      if (!inp.charge) { const dist = 5 + R.charge * 30, tx = clamp(tip.x + R.face * dist, 3, 2395); R.target = { x: tx, d: 0 }; R.st = 'casting'; R.castT = .5; R.castU = .4; R.cast0 = { x: tip.x, h: tip.h }; this.say(''); } return; }
-    if (R.st === 'casting') { R.castT -= dt; R.castU = Math.min(1, .4 + (.5 - R.castT) / .5 * .6); const k = 1 - Math.max(0, R.castT) / .5; R.lure = { x: R.cast0.x + (R.target.x - R.cast0.x) * k, d: -Math.sin(k * Math.PI) * 4 };
+      if (!inp.charge) { const dist = 5 + R.charge * 30, tx = clamp(tip.x + R.face * dist, 3, 2395); R.target = { x: tx, d: 0 }; R.st = 'casting'; R.castDur = .55 + Math.abs(tx - tip.x) / 60; R.castT = R.castDur; R.castU = .4; R.cast0 = { x: tip.x, h: tip.h }; R.lure = { x: tip.x, d: -Math.max(0, tip.h) }; this.say(''); } return; }
+    if (R.st === 'casting') { R.castT -= dt; const k = 1 - Math.max(0, R.castT) / R.castDur, dist = Math.abs(R.target.x - R.cast0.x); R.castU = Math.min(1, .4 + k * .6); R.lure = { x: R.cast0.x + (R.target.x - R.cast0.x) * (1 - (1 - k) * (1 - k)), d: -((1 - k) * Math.max(0, R.cast0.h) + Math.sin(k * Math.PI) * (1 + dist * .05)) };   // flies in an arc from the rod tip, fast off the rod and slowing, and d is minus its height above the sea
       if (R.castT <= 0) { R.lure = { x: R.target.x, d: 0 }; R.st = 'wait'; R.jig = false; R.lim = 45; this.fx.push({ k: 'splash', x: R.lure.x, t: .8 }); R.waitT = 0; } return; }
     if (R.st === 'wait') {
       R.waitT += dt; R.castU = 0; const L = R.lure, sb = seabed(L.x), reeling = !!inp.reel; R.moving = reeling; R.jig = reeling;

@@ -17,7 +17,7 @@ const build = newBoat(), O = new Ocean(7), B = new Boat(build), F = new Fishing(
 let model = null, pic = null, picF = null, speed = 1, keys = {}, pressed = {}, free = false, camOn = true, camIdx = 0;
 const P = newPlayer(-2); P.use = null;
 for (const x of BUILTIN_ANIMS) if ((x.type || 'attack') !== 'attack' && x.keys && x.keys.length) M3.registerAnim({ id: x.id, type: x.type, two: x.load ? x.load === '2' : !!x.two, contact: x.contact, loop: x.loop, len: x.len, end: x.end, keys: x.keys });   // animations made in the Animator replace the built-in poses
-let zoom = 1, VW = 960, camX = 20, camV = 0, camY = 0, shake = 0, lastHp = 0, dread = 0, flashMsg = null, tension = 0;
+let camYv = 0, zoom = 1, VW = 960, camX = 20, camV = 0, camY = 0, shake = 0, lastHp = 0, dread = 0, flashMsg = null, tension = 0;
 const wake = [], smoke = [], splashes = [], bubbles = [];
 function refit() { if (model) model.dispose(); model = buildBoat(build); pic = renderBoat(model, { layer: 'back' }); picF = renderBoat(model, { layer: 'front' }); B.refit(build);
   P.z = clamp(P.z, model.info.walk.z0, model.info.walk.z1); panel(); }
@@ -73,6 +73,9 @@ addEventListener('keyup', e => { keys[e.code] = false; }); addEventListener('blu
 /* ---------- the world's coordinates for the player's hands and the rod tip ---------- */
 function deckH() { return B.heave - model.info.water; }
 function toWorld(z, y) { const c = Math.cos(B.pitch), s = Math.sin(B.pitch); return { x: B.x + z * c - y * s, h: deckH() + z * s + y * c }; }
+/* where the lure is, in world pixels before the camera: on the wave when near the surface, in the still water below, in flight above the sea while it is being cast */
+function lureY() { const L = R_().lure, ys = Y0 + B.heave * PXU * .85, surf = ys - O.height(L.x) * PXU; if (F.rod.st === 'casting') return surf + L.d * PXU; const d = Math.max(0, L.d), a = surf + 34 * Math.pow(d, .72) + 8, b = art.depthY(ys, d); return a + (b - a) * clamp(d / 8, 0, 1); }
+const R_ = () => F.rod;
 function tipPos() { return toWorld(P.z + P.face * 2.05, P.y + 2.05); }
 function nearStation() {
   const i = model.info, out = []; out.push(['helm', Math.abs(P.z - i.helm.z), 1.0]); out.push(['pump', Math.abs(P.z - i.pump.z), 1.0]); if (i.pots.length) out.push(['pots', Math.abs(P.z - i.pots[0].z), 1.7]);
@@ -120,12 +123,14 @@ function update(dt) {
   if (B.hp < lastHp - 1) shake = Math.min(1.5, shake + (lastHp - B.hp) * .08); lastHp = B.hp; shake = Math.max(0, shake - dt * 2);
   O.step(dt, B.x); B.step(dt, O);
   /* camera: the boat, or wherever the line is */
-  let tx = B.x + (P.mode === 'helm' ? B.vx * 1.2 + 2 : P.z * Math.cos(B.pitch)), ty = 0;
+  let tx = B.x + (P.mode === 'helm' ? B.vx * 1.2 + 2 : P.z * Math.cos(B.pitch)), ty = 0, lureCam = false;
   if (P.mode === 'swim') tx = P.wx;
-  else if (R.st === 'wait' || R.st === 'casting' || R.st === 'bite') { tx = R.lure.x * .8 + B.x * .2; ty = R.lure.d; }
+  else if (R.st === 'wait' || R.st === 'casting' || R.st === 'bite') { tx = R.lure.x; ty = R.lure.d; lureCam = true; }                                  // the camera sits on the lure from the cast to the bite
+  else if (R.st === 'charging') tx = B.x + P.z * Math.cos(B.pitch) + R.face * R.charge * 9;                                                                  // and leans toward where the cast will land
   else if (R.st === 'fight' && R.fish) { const k = clamp(R.D / 12, 0, 1); tx = R.fish.x * k + (B.x + P.z * Math.cos(B.pitch)) * (1 - k); ty = R.fish.d * k; }   // far away the fish is the picture, alongside both are in frame
-  camV += ((tx - camX) * 3 - camV * 2.2) * dt; camX += camV * dt; const mz = F.monster || F.carcass ? (F.monster ? F.monster.sp : F.carcass.sp) : null, zt = mz && R.st !== 'ready' ? clamp(640 / (mz.len * PXU), .26, 1) : 1; zoom += (zt - zoom) * Math.min(1, dt * 1.4); VW = W / zoom;
-  const fishing = R.st === 'wait' || R.st === 'casting' || R.st === 'bite' || R.st === 'fight', wantY = P.mode === 'swim' ? Math.max(0, art.depthY(0, ty) - 170) : fishing ? art.depthY(0, ty) - 30 / zoom : 0; camY += (wantY - camY) * Math.min(1, dt * 2.4);
+  const ck = lureCam ? (R.st === 'casting' ? 140 : 26) : R.st === 'charging' ? 8 : 3; camV += ((tx - camX) * ck - camV * 2 * Math.sqrt(ck)) * dt; camX += camV * dt;      // critically damped: stiff on the lure, loose on the boat const mz = F.monster || F.carcass ? (F.monster ? F.monster.sp : F.carcass.sp) : null, zt = mz && R.st !== 'ready' ? clamp(640 / (mz.len * PXU), .26, 1) : 1; zoom += (zt - zoom) * Math.min(1, dt * 1.4); VW = W / zoom;
+  const fishing = R.st === 'wait' || R.st === 'casting' || R.st === 'bite' || R.st === 'fight', wantY = P.mode === 'swim' ? Math.max(0, art.depthY(0, ty) - 170) : fishing ? art.depthY(0, ty) - 30 / zoom : 0;
+  if (lureCam) { const ly = lureY(), tgt = Math.max(-30, ly - 270 / zoom); camYv += ((tgt - camY) * 30 - camYv * 11) * dt; camY += camYv * dt; } else { camYv = 0; camY += (wantY - camY) * Math.min(1, dt * 2.4); }
   const mon = F.monster; dread += ((mon ? 1 : (regionAt(B.x).biome === 'abyss' ? .25 : 0) + (O.light() < .25 ? .1 : 0)) - dread) * Math.min(1, dt * 1.2);
 }
 
@@ -160,11 +165,14 @@ function draw() {
   const deckY = YS - (B.heave - info.water) * PXU, bx0 = sx(B.x);
   const wpt = (z, y) => { const c = Math.cos(B.pitch), s = Math.sin(B.pitch); return { x: bx0 + (z * c - y * s) * PXU, y: deckY - (z * s + y * c) * PXU }; };
   const tipS = tip ? { x: sx(tip.x), y: YS - tip.h * PXU } : null;
-  if (R.st === 'wait' || R.st === 'bite' || R.st === 'casting') { const lx = sx(R.lure.x), ly = R.lure.d >= 0 && R.st !== 'casting' ? dY(R.lure.d) : YS - O.height(R.lure.x) * PXU + R.lure.d * PXU * -1;
-    if (tipS) { const surf = YS - O.height(R.lure.x) * PXU; g.strokeStyle = 'rgba(230,236,240,.75)'; g.lineWidth = 1; g.beginPath(); g.moveTo(tipS.x, tipS.y); g.quadraticCurveTo((tipS.x + lx) / 2, Math.max(tipS.y, surf) - 10 + (R.st === 'casting' ? -30 : 0), lx, Math.min(ly, surf)); g.lineTo(lx, ly); g.stroke(); }
-    if (R.st !== 'casting') { g.fillStyle = R.bait === 'lure' ? '#ffd24a' : '#d86a5a'; g.fillRect(lx - 2, ly - 2, 5, 5); g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(lx, ly - 2, 1, 2); const rs = YS - O.height(R.lure.x) * PXU; g.fillStyle = '#e8e0d0'; g.fillRect(lx - 2, rs - 5, 5, 5); g.fillStyle = '#c84a2a'; g.fillRect(lx - 2, rs - 5, 5, 2); } }
+  const sag = (ax, ay, bx, by, k) => { const m = Math.hypot(bx - ax, by - ay); return [(ax + bx) / 2, (ay + by) / 2 + Math.min(70, m * k)]; };      // a line hangs: control point below the middle, in proportion to its length
+  if (R.st === 'wait' || R.st === 'bite' || R.st === 'casting') { const lx = sx(R.lure.x), ly = lureY(), surf = YS - O.height(R.lure.x) * PXU, flying = R.st === 'casting';
+    if (tipS) { const ex = flying ? lx : lx, ey = flying ? ly : Math.min(ly, surf); g.strokeStyle = 'rgba(232,238,242,.8)'; g.lineWidth = 1; g.beginPath(); g.moveTo(tipS.x, tipS.y);
+      const c = sag(tipS.x, tipS.y, ex, ey, flying ? .03 : .06); g.quadraticCurveTo(c[0], c[1], ex, ey); if (!flying && ly > surf + 1) g.lineTo(lx, ly); g.stroke(); }
+    if (flying) { g.fillStyle = '#ffd24a'; g.beginPath(); g.arc(lx, ly, 3, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.8)'; g.fillRect(lx - 1, ly - 3, 2, 2); }
+    else { g.fillStyle = R.bait === 'lure' ? '#ffd24a' : '#d86a5a'; g.fillRect(lx - 2, ly - 2, 5, 5); g.fillStyle = 'rgba(255,255,255,.7)'; g.fillRect(lx, ly - 2, 1, 2); g.fillStyle = '#e8e0d0'; g.fillRect(lx - 2, surf - 5, 5, 5); g.fillStyle = '#c84a2a'; g.fillRect(lx - 2, surf - 5, 5, 2); } }
   if (R.st === 'fight' && R.fish) { const f = R.fish, fxp = sx(f.x), fyp = dY(f.d); const mon = F.monster; let a = 0;
-    if (tipS) { const slack = (1 - R.T) * 30, col = R.T > .85 ? '#ff5a4a' : R.T > .7 ? '#ffc04a' : '#e8f0f4'; g.strokeStyle = col; g.lineWidth = 1 + R.T; g.beginPath(); const surf = YS - O.height(f.x) * PXU; g.moveTo(tipS.x, tipS.y); g.quadraticCurveTo((tipS.x + fxp) / 2, (tipS.y + fyp) / 2 + slack, fxp, fyp); g.stroke(); }
+    if (tipS) { const slack = (1 - R.T) * 30, col = R.T > .85 ? '#ff5a4a' : R.T > .7 ? '#ffc04a' : '#e8f0f4'; g.strokeStyle = col; g.lineWidth = 1 + R.T; g.beginPath(); g.moveTo(tipS.x, tipS.y); const c = sag(tipS.x, tipS.y, fxp, fyp, .02 + (1 - R.T) * .1); g.quadraticCurveTo(c[0], c[1], fxp, fyp); g.stroke(); }
     if (mon && mon.intro > 0) { a = clamp(1 - mon.intro / 2.6, 0, 1); const gr = g.createRadialGradient(fxp, fyp + 80, 10, fxp, fyp + 80, 260); gr.addColorStop(0, 'rgba(0,0,0,' + (.7 * (1 - a)) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(fxp - 300, fyp - 200, 600, 520); }
     drawFish(f, fxp, fyp + (mon && mon.intro > 0 ? (1 - a) * 90 : 0), { thrash: true, alpha: mon && mon.intro > 0 ? .25 + a * .75 : 1, scale: 1, rot: (f.dir < 0 ? -1 : 1) * Math.sin(R.dive) * .4 });
     if (mon) { const Lm = mon.sp.len * PXU; g.save(); g.strokeStyle = 'rgba(190,225,235,.28)'; g.lineWidth = 1.2; for (let k = 0; k < 34; k++) { const h1 = art.hash(k * 3.1), h2 = art.hash(k * 7.7), by = fyp + Lm * .12 - ((O.t * (30 + h1 * 60) + h2 * 600) % 620), bxp = fxp + (h1 - .5) * Lm * .9 + Math.sin(O.t * 2 + k) * 6; g.beginPath(); g.arc(bxp, by, 1.5 + h2 * 4, 0, TAU); g.stroke(); } g.restore();
@@ -305,7 +313,20 @@ document.getElementById('goto').onchange = e => { const x = +e.target.value; if 
 document.getElementById('gold1').onclick = () => { F.gold += 1000; panel(); };
 let last = performance.now(), acc = 0;
 function loop(now) { const dt = clamp((now - last) / 1000, 0, .05) * speed; last = now; budget = 3; update(dt); try { draw(); } catch (e) { console.error(e); } requestAnimationFrame(loop); }
-window.PWB = { O, B, P, F, SPR, CRE, build, refit, press(c) { pressed[c] = true; }, hold(c, v) { keys[c] = v !== false; }, get pic() { return pic; }, get model() { return model; }, get cam() { return { camX, camY }; },
+window.PWB = { lureScr: () => [480 + (F.rod.lure.x - camX) * PXU, lureY() - camY], O, B, P, F, SPR, CRE, build, refit, press(c) { pressed[c] = true; }, hold(c, v) { keys[c] = v !== false; }, get pic() { return pic; }, get model() { return model; }, get cam() { return { camX, camY }; },
   set(o) { if (o.helm != null) { P.mode = o.helm ? 'helm' : 'walk'; P.z = model.info.helm.z; } if (o.pz != null) { P.z = o.pz; P.y = o.py || 0; P.mode = 'walk'; P.ground = !o.py; } if (o.sea) O.setSea(o.sea); if (o.tod != null) O.tod = o.tod; if (o.x != null) { B.place(o.x); camX = o.x; camV = 0; camY = 0; }
     if (o.build) { Object.assign(build, o.build); refit(); } if (o.thr != null) B.throttle = o.thr; if (o.amp != null) O.amp = o.amp; if (o.swim) { P.mode = 'swim'; P.wx = B.x + o.swim; P.wd = .3; } if (o.gold != null) F.gold = o.gold; } };
-refit(); requestAnimationFrame(loop);
+/* ---------- progress: kept in this browser (localStorage), written every few seconds and when the page is hidden ---------- */
+const SAVE_KEY = 'horror-fishing-save-v1';
+let noSave = false;
+function saveGame() { if (noSave) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, gold: F.gold, baits: F.baits, stats: F.stats, catch: F.catch, t: F.t, build, x: B.x, fuel: B.fuel, hp: B.hp, tod: O.tod })); } catch (e) { } }
+function loadGame() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!s || s.v !== 1) return false;
+    if (s.build) for (const k of SLOT_KEYS) if (Number.isInteger(s.build[k]) && s.build[k] >= 0 && s.build[k] < SLOTS[k].tiers.length) build[k] = s.build[k];
+    if (Number.isFinite(s.gold)) F.gold = Math.max(0, s.gold); if (s.baits && typeof s.baits === 'object') for (const k of Object.keys(F.baits)) if (Number.isFinite(s.baits[k])) F.baits[k] = Math.max(0, Math.floor(s.baits[k]));
+    for (const k of Object.keys(F.stats)) if (Number.isFinite((s.stats || {})[k])) F.stats[k] = s.stats[k]; if (Array.isArray(s.catch)) F.catch = s.catch.filter(c => c && FISH[c.id] || c && CRITTERS[c.id]).slice(0, 60);
+    if (Number.isFinite(s.t)) F.t = s.t; if (Number.isFinite(s.x)) B.place(clamp(s.x, 4, 2390)); if (Number.isFinite(s.tod)) O.tod = s.tod; return s; } catch (e) { return false; } }
+const saved = loadGame();
+refit(); if (saved) { B.fuel = clamp(+saved.fuel || B.stats.fuel, 0, B.stats.fuel); B.hp = clamp(+saved.hp || B.stats.hp, 1, B.stats.hp); F.say('Welcome back. Progress was kept', 'good'); }
+setInterval(saveGame, 5000); addEventListener('pagehide', saveGame); document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
+{ const ng = document.getElementById('newgame'); let armed = 0; if (ng) ng.onclick = () => { if (!armed) { armed = 1; ng.textContent = 'Really erase? click again'; setTimeout(() => { armed = 0; ng.textContent = 'New game'; }, 4000); return; } try { localStorage.removeItem(SAVE_KEY); } catch (e) { } noSave = true; location.reload(); }; }
+requestAnimationFrame(loop);
