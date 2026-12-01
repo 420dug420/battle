@@ -2,7 +2,8 @@
 import { SLOTS, SLOT_KEYS, newBoat, tierOf, upgradeCost } from './boatdata.js';
 import { buildBoat, renderBoat, PXU, M3 } from './boat3d.js';
 import { Ocean, Boat, SEA, REGIONS, seabed, regionAt } from './ocean.js';
-import { Fishing, BAITS, itemValue, freshness } from './fishing.js';
+import { Fishing, BAITS, itemValue, freshness, rankOf } from './fishing.js';
+import { FISH, CRITTERS } from './species.js';
 import { newPlayer, stepPlayer, nearLadder } from './player.js';
 import { makeCreature, renderFish } from './fish3d.js';
 import * as art from './seaart.js';
@@ -37,12 +38,13 @@ function playerPose() {
   else if (m) { moving = false; if (m.k === 'haul') st = { kind: 'haul', u: t * 1.1 + m.combo * .1 }; else if (m.k === 'heave') st = { kind: 'cast', u: .2 + m.pos * .2 }; else { st = { kind: 'picklock', u: t }; wk = 'dagger'; two = false; } }
   else if (R.throwT > 0) { wk = 'harpoon'; two = true; st = { kind: 'harpoon', u: clamp(1 - R.throwT / .7, 0, 1) }; moving = false; }
   else if (R.st === 'charging' || R.st === 'casting') { st = { kind: 'cast', u: R.castU }; moving = false; }
-  else if (R.st === 'fight' || R.st === 'bite' || R.st === 'alongside') { moving = false; st = { kind: R.st === 'fight' && keys.Space ? 'reel' : 'brace', u: t }; }
+  else if (R.st === 'landed') { moving = false; if (R.landKind === 'arms') { wk = 'dagger'; two = true; st = { kind: 'catchup', u: t }; } else st = { kind: 'haul', u: t * 1.4 }; }
+  else if (R.st === 'fight' || R.st === 'bite' || R.st === 'alongside') { moving = false; st = { kind: R.st === 'fight' && keys.Space ? 'reel' : 'brace', u: t, rod: R.st === 'fight' ? Math.round(R.rodA * 4) / 4 : 0 }; }
   return { wk, two, st, moving, walkT };
 }
 let figCache = { key: '', c: null, n: 0 };
 function playerFigure(pp) {
-  const key = pp.wk + (pp.st ? pp.st.kind + Math.floor(pp.st.u * 30) : '') + (pp.moving ? Math.floor(P.walkT * 8) : '') + (pp.st ? '' : Math.floor(O.t * 3));   // redraw only when the picture would change
+  const key = pp.wk + (pp.st ? pp.st.kind + Math.floor(pp.st.u * 30) + (pp.st.rod || 0) : '') + (pp.moving ? Math.floor(P.walkT * 8) : '') + (pp.st ? '' : Math.floor(O.t * 3));   // redraw only when the picture would change
   if (figCache.key === key && figCache.c) return figCache.c; figCache = { key, c: figure(pp.wk, O.t, { two: pp.two, st: pp.st, moving: pp.moving, walkT: pp.walkT }) }; return figCache.c;
 }
 
@@ -109,7 +111,7 @@ function update(dt) {
     if (pressed.KeyH) F.throwHarpoon('player', { tip: tipPos() });
   }
   const tp = P.mode === 'swim' ? { x: P.wx, h: 0 } : tipPos();
-  F.step(dt, { tip: tp, face: P.face }, { charge: !!keys.KeyF && !busy && P.mode === 'walk' && P.ground, hook: !!pressed.Space, reel: !!keys.Space, lean: dir, down: !!dn });
+  F.step(dt, { tip: tp, face: P.face }, { charge: !!keys.KeyF && !busy && P.mode === 'walk' && P.ground, hook: !!pressed.Space, reel: !!keys.Space, lean: dir, down: !!dn, up: !!keys.KeyW && P.mode === 'walk' });
   pressed = {};
   /* feel of the sea */
   const L = info.len, sp = Math.abs(B.vx);
@@ -174,7 +176,7 @@ function draw() {
   if (R.st === 'fight' && R.fish) { const f = R.fish, fxp = sx(f.x), fyp = dY(f.d); const mon = F.monster; let a = 0;
     if (tipS) { const slack = (1 - R.T) * 30, col = R.T > .85 ? '#ff5a4a' : R.T > .7 ? '#ffc04a' : '#e8f0f4'; g.strokeStyle = col; g.lineWidth = 1 + R.T; g.beginPath(); g.moveTo(tipS.x, tipS.y); const c = sag(tipS.x, tipS.y, fxp, fyp, .02 + (1 - R.T) * .1); g.quadraticCurveTo(c[0], c[1], fxp, fyp); g.stroke(); }
     if (mon && mon.intro > 0) { a = clamp(1 - mon.intro / 2.6, 0, 1); const gr = g.createRadialGradient(fxp, fyp + 80, 10, fxp, fyp + 80, 260); gr.addColorStop(0, 'rgba(0,0,0,' + (.7 * (1 - a)) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(fxp - 300, fyp - 200, 600, 520); }
-    drawFish(f, fxp, fyp + (mon && mon.intro > 0 ? (1 - a) * 90 : 0), { thrash: true, alpha: mon && mon.intro > 0 ? .25 + a * .75 : 1, scale: 1, rot: (f.dir < 0 ? -1 : 1) * Math.sin(R.dive) * .4 });
+    drawFish(f, fxp, fyp - (f.air || 0) * PXU + (mon && mon.intro > 0 ? (1 - a) * 90 : 0), { thrash: true, alpha: mon && mon.intro > 0 ? .25 + a * .75 : 1, scale: 1, rot: (f.dir < 0 ? -1 : 1) * (R.mode === 'erratic' ? Math.sin(O.t * 14) * .6 : R.mode === 'jump' ? -Math.cos(R.jt * Math.PI / .8) * .7 : Math.sin(R.dive) * .4) });
     if (mon) { const Lm = mon.sp.len * PXU; g.save(); g.strokeStyle = 'rgba(190,225,235,.28)'; g.lineWidth = 1.2; for (let k = 0; k < 34; k++) { const h1 = art.hash(k * 3.1), h2 = art.hash(k * 7.7), by = fyp + Lm * .12 - ((O.t * (30 + h1 * 60) + h2 * 600) % 620), bxp = fxp + (h1 - .5) * Lm * .9 + Math.sin(O.t * 2 + k) * 6; g.beginPath(); g.arc(bxp, by, 1.5 + h2 * 4, 0, TAU); g.stroke(); } g.restore();
       const gl = g.createRadialGradient(fxp, fyp, Lm * .1, fxp, fyp, Lm * .75); gl.addColorStop(0, 'rgba(0,0,0,0)'); gl.addColorStop(1, 'rgba(0,6,10,.35)'); g.fillStyle = gl; g.fillRect(fxp - Lm, fyp - Lm * .8, Lm * 2, Lm * 1.6); }
     if (mon) for (let k = 0; k < mon.stuck; k++) { g.strokeStyle = '#d8c8a0'; g.lineWidth = 1; g.beginPath(); g.moveTo(fxp + f.dir * (10 + k * 24), fyp - 14 + k * 8); g.lineTo(bx0 + info.len * PXU * .4, deckY - 60); g.stroke(); g.fillStyle = '#c8c8c0'; g.fillRect(fxp + f.dir * (10 + k * 24) - 2, fyp - 18 + k * 8, 5, 8); } }
@@ -184,10 +186,13 @@ function draw() {
   /* boat */
   const pitch = B.pitch; g.save(); g.translate(bx0, deckY); g.rotate(-pitch);
   g.drawImage(pic.canvas, -Math.round(pic.ox), -Math.round(pic.oy));
+  F.mounts.forEach((it, i) => { const m = info.mounts[i]; if (!m) return; const sp = FISH[it.id] || CRITTERS[it.id]; if (!sp) return; const ff = { sp, rank: rankOf(it.rank), biome: it.biome, ph: 0, dir: 1, len: it.len, crit: it.crit }, sc = Math.min(1, 2.7 / it.len), Lp = it.len * PXU * sc, sw = Math.sin(O.t * 1.4 + i * 1.7) * .05 + Math.sin(O.t * .6 + i) * .02 + B.pitch * .2;
+    const hx = m.z * PXU, hy = -m.y * PXU; g.strokeStyle = 'rgba(220,220,210,.7)'; g.lineWidth = 1; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + Math.sin(sw) * 6, hy + 8); g.stroke(); drawFish(ff, hx + Math.sin(sw) * (Lp / 2 + 8), hy + 8 + Math.cos(sw) * Lp / 2, { rot: -Math.PI / 2 + sw, scale: sc }); });   // the big ones hang from the rigging by the mouth
   const night = clamp(1 - day * 1.8, 0, 1); if (night > .05) for (const w of info.windows) { g.fillStyle = 'rgba(255,205,110,' + (.55 + Math.sin(O.t * 3 + w.z0) * .05) * night + ')'; g.fillRect(w.z0 * PXU, -w.y1 * PXU, (w.z1 - w.z0) * PXU, (w.y1 - w.y0) * PXU); }
   for (const p of smoke) { g.fillStyle = 'rgba(40,40,44,' + p.a + ')'; g.beginPath(); g.arc(p.z * PXU, -p.y * PXU, p.r, 0, TAU); g.fill(); }
   const mate = info.crew.find(q => q.n === 'stern' || q.n === 'bow'); if (mate && !(P.mode === 'walk' && Math.abs(P.z - mate.z) < .5)) drawFig(figure(F.monster && S && F.S.harpoons ? 'harpoon' : 'rod', O.t, F.monster ? { st: { kind: 'brace', u: O.t }, two: true } : {}), mate.z * PXU, 0, false);
   if (P.mode !== 'swim') { const atHelm = P.mode === 'helm', f = playerFigure(pb); drawFig(f, (atHelm ? info.helm.z - .1 : P.z) * PXU, -P.y * PXU - (P.lastLand > 0 ? P.lastLand * 3 : 0), !atHelm && P.face < 0); P.lastLand = Math.max(0, P.lastLand - .1); }
+  if (R.st === 'landed' && R.landKind === 'arms' && R.landed && P.mode !== 'swim') { const lf = R.landed; drawFish({ sp: lf.sp, rank: lf.rank, biome: lf.biome, ph: O.t * .6, dir: P.face, len: lf.len, crit: lf.crit }, P.z * PXU + P.face * 3, -(P.y + 2.0) * PXU, { thrash: true, scale: Math.min(1, 1.1 / lf.len) }); }   // a small one held up in both arms
   g.drawImage(picF.canvas, -Math.round(picF.ox), -Math.round(picF.oy));
   g.restore();
   if (P.mode === 'swim') { const sy = YS - O.height(P.wx) * PXU, f = playerFigure(pb); drawFig(f, sx(P.wx), sy + 40 + Math.sin(O.t * 3) * 2, P.face < 0); }
@@ -221,17 +226,19 @@ function meter(x, y, w, h, v, col, label) { g.fillStyle = 'rgba(0,0,0,.55)'; g.f
 function text(s, x, y, col, sz, al, b) { font(sz || 12, b); g.textAlign = al || 'left'; g.fillStyle = 'rgba(0,0,0,.6)'; g.fillText(s, x + 1, y + 1); g.fillStyle = col || INK; g.fillText(s, x, y); g.textAlign = 'left'; }
 function hud(S) {
   const St = B.stats, hh = Math.floor(O.tod * 24), mm = Math.floor((O.tod * 24 % 1) * 60), Fc = O.forecast(), reg = regionAt(B.x), R = F.rod;
-  plate(8, 8, 296, 150); font(13);
+  if (R.st !== 'fight') { plate(8, 8, 296, 150); font(13);
   text(String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + '  ' + SEA[O.sea].n + '  wind ' + Math.round(O.wind) + ' kn', 16, 26, INK, 13);
   text(St.radio ? 'Radio: ' + SEA[Fc.next].n + ' in ' + Math.ceil(Fc.inS / 60) + ' min' : 'No radio: watch the sky', 16, 44, DIM, 12);
   text(reg.n + ' · ' + Math.round(seabed(B.x)) + ' m deep · ' + Math.round(B.x) + ' m out', 16, 62, INK, 12);
   text('Speed ' + B.knots.toFixed(1) + ' kn · throttle ' + Math.round(B.throttle * 100) + '%', 16, 80, INK, 12);
   meter(16, 92, 150, 8, B.fuel / St.fuel, '#c8a040', 'Fuel ' + Math.round(B.fuel)); meter(16, 108, 150, 8, B.hp / St.hp, '#c84a3a', 'Hull ' + Math.round(B.hp) + '/' + St.hp); meter(16, 124, 150, 8, B.bilge, '#4a8ac8', B.swamped ? 'SWAMPED' : 'Bilge');
-  text(P.mode === 'helm' ? 'At the helm: A/D throttle · S stop · E leave' : 'A/D walk · Shift run · Space jump · W ladder · E use · R rod', 16, 150, DIM, 10);
-  plate(W - 150, 8, 142, 44); text(F.gold + ' G', W - 140, 28, AMB, 15, 'left', true); text('Hold ' + F.hold() + '/' + St.cargo + (F.carcass ? ' + trophy' : ''), W - 140, 44, DIM, 11);
+  text(P.mode === 'helm' ? 'At the helm: A/D throttle · S stop · E leave' : 'A/D walk · Shift run · Space jump · W ladder · E use · R rod', 16, 150, DIM, 10); }
+  plate(W - 150, 8, 142, 44); text(F.gold + ' G', W - 140, 28, AMB, 15, 'left', true); text('Hold ' + F.hold() + '/' + St.cargo + ' · Mounts ' + F.mounts.length + '/' + St.mounts + (F.carcass ? ' + trophy' : ''), W - 140, 44, DIM, 11);
   /* telegraph */
+  if (R.st !== 'fight') {
   const tx = W - 80, ty = 112, tr = 38; g.fillStyle = PANEL; g.beginPath(); g.arc(tx, ty, tr + 8, Math.PI, 0); g.fill(); g.strokeStyle = '#c8a040'; g.lineWidth = 2; g.beginPath(); g.arc(tx, ty, tr, Math.PI, 0); g.stroke();
   const an = Math.PI * (1.5 + B.throttle * .5); g.strokeStyle = AMB; g.lineWidth = 3; g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx + Math.cos(an) * (tr - 5), ty + Math.sin(an) * (tr - 5)); g.stroke(); text(B.knots.toFixed(1) + ' kn', tx, ty + 18, INK, 13, 'center'); text('ASTERN', tx - tr - 2, ty + 4, DIM, 8); text('AHEAD', tx + tr - 20, ty + 4, DIM, 8);
+  }
   /* messages */
   const ms = F.msgs.filter(m => m.text && F.t - m.t < 9).slice(-5); ms.forEach((m, i) => { const a = clamp(1 - (F.t - m.t - 6) / 3, 0, 1); text(m.text, 14, 176 + i * 15, m.k === 'bad' ? RED : m.k === 'good' ? GRN : m.k === 'warn' ? AMB : m.k === 'bite' ? '#fff' : AMB, 12); });
   /* prompt */
@@ -250,18 +257,21 @@ function hud(S) {
   if (camOn && F.pots.length) { camIdx = ((camIdx % F.pots.length) + F.pots.length) % F.pots.length; drawPotCam(F.pots[camIdx], S); g.drawImage(pcam, 8, H - 168); g.strokeStyle = EDGE; g.strokeRect(8.5, H - 167.5, 250, 160); }
   else if (F.pots.length) text('C: pot cam', 14, H - 12, DIM, 10);
   /* map strip */
+  if (R.st !== 'fight') {
   const mx = 300, mw = 560, my = H - 14; g.fillStyle = PANEL; g.fillRect(mx - 4, my - 12, mw + 8, 22);
   for (const r of REGIONS) { g.fillStyle = BIOWATER[r.biome]; g.fillRect(mx + r.x0 / 2400 * mw, my - 6, (r.x1 - r.x0) / 2400 * mw, 8); }
   for (const p of F.pots) { g.fillStyle = '#d8442a'; g.fillRect(mx + p.x / 2400 * mw - 1, my - 9, 3, 12); } g.fillStyle = AMB; g.fillRect(mx + B.x / 2400 * mw - 1, my - 10, 3, 16);
-  if (F.monster) { const pulse = .5 + .5 * Math.sin(O.t * 7); plate(W / 2 - 180, 12, 360, 46, RED); text(F.monster.sp.name.toUpperCase(), W / 2, 32, RED, 16, 'center', true); meter(W / 2 - 160, 40, 320, 8, F.monster.hp / F.monster.maxHp, mixc('#a02a2a', '#ff6a4a', pulse), null); }
+  }
+  if (F.monster) { const pulse = .5 + .5 * Math.sin(O.t * 7); plate(W / 2 - 180, 12, 360, 30, RED); text(F.monster.sp.name.toUpperCase(), W / 2, 32, RED, 16, 'center', true);  }
 }
 function fightHud() {
-  const R = F.rod, x = W / 2 - 190, y = H - 78, w = 380, mon = F.monster; plate(x - 10, y - 46, w + 20, 76);
-  const zone = (a, b, c) => { g.fillStyle = c; g.fillRect(x + a * w, y, (b - a) * w, 14); }; zone(0, .1, '#3a3a5a'); zone(.1, .7, '#2f6a44'); zone(.7, .85, '#8a6a2a'); zone(.85, 1, '#8a2a2a');
-  const tt = clamp(R.T, 0, 1.05) / 1.05; g.fillStyle = INK; g.fillRect(x + Math.min(1, tt) * w - 2, y - 4, 4, 22); g.strokeStyle = 'rgba(255,255,255,.25)'; g.strokeRect(x + .5, y + .5, w - 1, 13);
-  const md = { rest: ['RESTING: REEL', GRN], run: ['RUNNING: EASE OFF', AMB], surge: ['SURGE! LET IT RUN', RED], dive: ['DIVING', AMB] }[R.mode]; text(md[0], W / 2, y - 28, md[1], 16, 'center', true);
-  text('line ' + Math.round(R.D) + ' m', x, y - 12, DIM, 11); text((mon ? mon.sp.name : R.fish.name || R.fish.sp.name) + (mon ? '' : ' · ' + (R.fish.len).toFixed(2) + ' m'), x + w, y - 12, INK, 11, 'right');
-  text('lean ' + (R.dir < 0 ? '◀ pull A' : 'pull D ▶') + ' to resist', x, y + 28, DIM, 10); meter(x + w - 120, y + 20, 120, 6, R.stam, '#6ab0d0', null); text('stamina', x + w - 124, y + 27, DIM, 10, 'right');
+  /* the only meter on screen in a fight: line tension. Full is a snapped line. Nothing else tells you what the fish is doing: watch it. */
+  const R = F.rod, w = 360, x = W / 2 - w / 2, y = H - 54, T = clamp(R.T, 0, 1);
+  plate(x - 12, y - 24, w + 24, 50); text('LINE TENSION', x, y - 8, DIM, 10);
+  g.fillStyle = '#10181c'; g.fillRect(x, y, w, 14); const gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, '#2f8a54'); gr.addColorStop(.55, '#c8b040'); gr.addColorStop(.8, '#d8702a'); gr.addColorStop(1, '#e03a2a');
+  g.save(); g.beginPath(); g.rect(x, y, w * T, 14); g.clip(); g.fillStyle = gr; g.fillRect(x, y, w, 14); g.restore();
+  if (T > .8) { g.fillStyle = 'rgba(255,60,40,' + (.2 + .2 * Math.sin(O.t * 20)) + ')'; g.fillRect(x, y, w, 14); }
+  g.strokeStyle = 'rgba(255,255,255,.3)'; g.strokeRect(x + .5, y + .5, w - 1, 13);
 }
 function miniHud(m) {
   const cx = W / 2, cy = H / 2 - 40; plate(cx - 190, cy - 70, 380, 150, AMB);
@@ -313,17 +323,17 @@ document.getElementById('goto').onchange = e => { const x = +e.target.value; if 
 document.getElementById('gold1').onclick = () => { F.gold += 1000; panel(); };
 let last = performance.now(), acc = 0;
 function loop(now) { const dt = clamp((now - last) / 1000, 0, .05) * speed; last = now; budget = 3; update(dt); try { draw(); } catch (e) { console.error(e); } requestAnimationFrame(loop); }
-window.PWB = { lureScr: () => [480 + (F.rod.lure.x - camX) * PXU, lureY() - camY], O, B, P, F, SPR, CRE, build, refit, press(c) { pressed[c] = true; }, hold(c, v) { keys[c] = v !== false; }, get pic() { return pic; }, get model() { return model; }, get cam() { return { camX, camY }; },
+window.PWB = { get info() { return model.info; }, lureScr: () => [480 + (F.rod.lure.x - camX) * PXU, lureY() - camY], O, B, P, F, SPR, CRE, build, refit, press(c) { pressed[c] = true; }, hold(c, v) { keys[c] = v !== false; }, get pic() { return pic; }, get model() { return model; }, get cam() { return { camX, camY }; },
   set(o) { if (o.helm != null) { P.mode = o.helm ? 'helm' : 'walk'; P.z = model.info.helm.z; } if (o.pz != null) { P.z = o.pz; P.y = o.py || 0; P.mode = 'walk'; P.ground = !o.py; } if (o.sea) O.setSea(o.sea); if (o.tod != null) O.tod = o.tod; if (o.x != null) { B.place(o.x); camX = o.x; camV = 0; camY = 0; }
     if (o.build) { Object.assign(build, o.build); refit(); } if (o.thr != null) B.throttle = o.thr; if (o.amp != null) O.amp = o.amp; if (o.swim) { P.mode = 'swim'; P.wx = B.x + o.swim; P.wd = .3; } if (o.gold != null) F.gold = o.gold; } };
 /* ---------- progress: kept in this browser (localStorage), written every few seconds and when the page is hidden ---------- */
 const SAVE_KEY = 'horror-fishing-save-v1';
 let noSave = false;
-function saveGame() { if (noSave) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, gold: F.gold, baits: F.baits, stats: F.stats, catch: F.catch, t: F.t, build, x: B.x, fuel: B.fuel, hp: B.hp, tod: O.tod })); } catch (e) { } }
+function saveGame() { if (noSave) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, gold: F.gold, baits: F.baits, stats: F.stats, catch: F.catch, mounts: F.mounts, t: F.t, build, x: B.x, fuel: B.fuel, hp: B.hp, tod: O.tod })); } catch (e) { } }
 function loadGame() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!s || s.v !== 1) return false;
     if (s.build) for (const k of SLOT_KEYS) if (Number.isInteger(s.build[k]) && s.build[k] >= 0 && s.build[k] < SLOTS[k].tiers.length) build[k] = s.build[k];
     if (Number.isFinite(s.gold)) F.gold = Math.max(0, s.gold); if (s.baits && typeof s.baits === 'object') for (const k of Object.keys(F.baits)) if (Number.isFinite(s.baits[k])) F.baits[k] = Math.max(0, Math.floor(s.baits[k]));
-    for (const k of Object.keys(F.stats)) if (Number.isFinite((s.stats || {})[k])) F.stats[k] = s.stats[k]; if (Array.isArray(s.catch)) F.catch = s.catch.filter(c => c && FISH[c.id] || c && CRITTERS[c.id]).slice(0, 60);
+    for (const k of Object.keys(F.stats)) if (Number.isFinite((s.stats || {})[k])) F.stats[k] = s.stats[k]; if (Array.isArray(s.catch)) F.catch = s.catch.filter(c => c && FISH[c.id] || c && CRITTERS[c.id]).slice(0, 60); if (Array.isArray(s.mounts)) F.mounts = s.mounts.filter(c => c && (FISH[c.id] || CRITTERS[c.id])).slice(0, 8);
     if (Number.isFinite(s.t)) F.t = s.t; if (Number.isFinite(s.x)) B.place(clamp(s.x, 4, 2390)); if (Number.isFinite(s.tod)) O.tod = s.tod; return s; } catch (e) { return false; } }
 const saved = loadGame();
 refit(); if (saved) { B.fuel = clamp(+saved.fuel || B.stats.fuel, 0, B.stats.fuel); B.hp = clamp(+saved.hp || B.stats.hp, 1, B.stats.hp); F.say('Welcome back. Progress was kept', 'good'); }

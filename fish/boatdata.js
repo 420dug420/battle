@@ -40,6 +40,10 @@ export const SLOTS = {
     { k: 'crate', n: 'Fish crates', d: 'Catch spoils in a few hours.', cost: 0, cargo: 0, fresh: 1 },
     { k: 'ice', n: 'Ice hold', d: 'Keeps the catch fresh three times longer.', cost: 800, cargo: 4, fresh: 3 },
     { k: 'live', n: 'Live well', d: 'Keeps fish alive. Rare catches sell for more.', cost: 3200, cargo: 6, fresh: 6, live: 1 } ] },
+  rack: { n: 'Fish mounts', tiers: [
+    { k: 'spar', n: 'Rigging spar', d: 'Three hooks on the rigging for the big ones.', cost: 0, mounts: 3 },
+    { k: 'rack', n: 'Long spar', d: 'Five hooks. A bigger catch hangs where everyone can see it.', cost: 700, mounts: 5 },
+    { k: 'gantry', n: 'Gantry', d: 'Eight hooks on a proper gantry.', cost: 2400, mounts: 8 } ] },
   armor: { n: 'Plating', tiers: [
     { k: 'none', n: 'Bare timber', d: '', cost: 0, armor: 0 },
     { k: 'plates', n: 'Bolted plates', d: 'Iron sheets over the waterline.', cost: 1200, armor: .25 },
@@ -56,7 +60,7 @@ export function boatStats(b) {
     speed: +(4.2 * Math.sqrt(e.power / mass) * (h.len / 14) ** .25).toFixed(2),      // top speed, m/s
     accel: +(1.6 * e.power / mass).toFixed(2), fuel: e.fuel, fuelUse: e.fuelUse,
     stability: +(h.stability * (1 + .08 * (b.armor | 0))).toFixed(2),
-    pots: T('pots').pots, potDepth: T('winch').potDepth, haul: T('winch').haul, rods: T('rods').rods,
+    pots: T('pots').pots, potDepth: T('winch').potDepth, haul: T('winch').haul, rods: T('rods').rods, mounts: T('rack').mounts,
     harpoons: T('harpoon').harpoons, gun: T('harpoon').gun, light: T('lights').light, beam: T('lights').beam || 0,
     sonar: T('cabin').sonar, radio: T('cabin').radio, fresh: T('hold').fresh, live: T('hold').live || 0, ram: T('armor').ram || 0,
   };

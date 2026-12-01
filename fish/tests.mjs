@@ -48,11 +48,20 @@ let fails = 0; const assert = (c, m) => { if (!c) { fails++; console.log('FAIL',
   assert(appeal(BAITS.worm, FISH.mullet || Object.values(FISH)[0]) >= 0, 'appeal is a number');
   const L = new Life(mulberry(3)); for (let i = 0; i < 600; i++) L.step(1 / 10, [700], []); assert(L.fish.length >= 10 && L.crawl.length >= 5, 'the sea fills up around the boat: ' + L.fish.length + ' fish, ' + L.crawl.length + ' crawlers');
   /* rod: a bot casts, hooks and fights; something is caught or the line parts, and the state returns to ready */
-  const bot = (R, inp) => { inp.reel = R.mode === 'rest' || (R.mode === 'run' && R.T < .42) || R.T < .35; inp.lean = -R.dir; };
+  const bot = (R, inp) => { const low = R.mode === 'jump' || R.mode === 'erratic'; inp.down = low; inp.up = !low; inp.reel = R.mode !== 'run'; };   // lower the rod when it leaps or thrashes, lift it otherwise, never reel while it runs
   let fought = false, outcomes = 0, arcMax = 0, xs = [], prevX = null;
   for (let i = 0; i < 60 * 900 && outcomes < 2; i++) { const R = F.rod, inp = {}; if (R.st === 'ready') inp.charge = true; if (R.st === 'charging') inp.charge = R.chargeT < .7; if (R.st === 'bite') inp.hook = true; if (R.st === 'fight') { fought = true; bot(R, inp); } if (R.st === 'casting') { arcMax = Math.max(arcMax, -R.lure.d); xs.push(prevX == null || R.lure.x >= prevX - 1e-9 ? 1 : 0); prevX = R.lure.x; } else prevX = null; const was = R.st; F.step(1 / 60, ctx, inp); if (was === 'fight' && F.rod.st !== 'fight') outcomes++; }
-  assert(arcMax > 1.2 && xs.length > 10 && xs.every(v => v === 1), 'a cast flies in an arc above the sea and moves outward (peak ' + arcMax.toFixed(1) + ' m)'); assert(fought, 'a bite turned into a fight'); assert(F.stats.caught >= 1 || F.msgs.some(m => /SNAPS|slipped/.test(m.text)), 'the fight ends in a catch or a lost fish');
-  const g0 = F.gold; if (F.hold.length) { B.place(10); B.vx = 0; assert(F.sell() >= 0 && F.gold >= g0, 'selling at the quay pays'); B.place(100); }
+  assert(arcMax > 1.2 && xs.length > 10 && xs.every(v => v === 1), 'a cast flies in an arc above the sea and moves outward (peak ' + arcMax.toFixed(1) + ' m)'); assert(fought, 'a bite turned into a fight'); assert(F.stats.caught >= 1 || F.msgs.some(m => /SNAPS/.test(m.text)), 'the fight ends in a catch or a lost fish');
+    for (let i = 0; i < 60 * 900 && F.rod.st !== 'fight'; i++) { const R = F.rod, inp = {}; if (R.st === 'ready') inp.charge = true; if (R.st === 'charging') inp.charge = R.chargeT < .7; if (R.st === 'bite') inp.hook = true; F.step(1 / 60, ctx, inp); }
+  if (F.rod.st === 'fight') {
+    const R = F.rod, side0 = Math.sign(R.fish.x - R.from.x); let flips = 0, tMax = 0, rise = true;
+    R.T = 0; R.mode = 'pull'; R.mt = 99; R.fish.stam = 1; const T0 = R.T; for (let i = 0; i < 60; i++) F.step(1 / 60, ctx, { down: true }); assert(R.T > T0 + .05, 'holding the rod down in a pull raises the line tension (' + R.T.toFixed(2) + ')');
+    R.T = 0; R.mode = 'run'; R.mt = 99; for (let i = 0; i < 40; i++) F.step(1 / 60, ctx, { up: true, reel: true }); const Tr = R.T; R.T = 0; R.mode = 'run'; R.mt = 99; for (let i = 0; i < 40; i++) F.step(1 / 60, ctx, { up: true }); assert(Tr > R.T + .1, 'reeling while it runs raises tension more than not reeling (' + Tr.toFixed(2) + ' vs ' + R.T.toFixed(2) + ')');
+    R.T = .6; R.mode = 'pull'; R.mt = 99; const Ts = R.T; for (let i = 0; i < 90; i++) { R.mt = 99; F.step(1 / 60, ctx, { up: true, reel: true }); } assert(R.T < Ts, 'reeling with the rod up in a pull lets the tension fall (' + R.T.toFixed(2) + ')');
+    for (let i = 0; i < 60 * 40 && F.rod.st === 'fight'; i++) { const inp = {}; bot(F.rod, inp); F.step(1 / 60, ctx, inp); if (F.rod.fish) { const sd = Math.sign(F.rod.fish.x - F.rod.from.x); if (sd && sd !== side0) flips++; } }
+    assert(flips === 0, 'the fish never swaps sides of the boat during a fight');
+  }
+const g0 = F.gold; if (F.hold.length) { B.place(10); B.vx = 0; assert(F.sell() >= 0 && F.gold >= g0, 'selling at the quay pays'); B.place(100); }
   /* monster: force one on a hooked fish, harpoon and reel it dead, tow the carcass to the quay */
   for (let i = 0; i < 60 * 900 && F.rod.st !== 'fight'; i++) { const R = F.rod, inp = {}; if (R.st === 'ready') inp.charge = true; if (R.st === 'charging') inp.charge = R.chargeT < .7; if (R.st === 'bite') inp.hook = true; F.step(1 / 60, ctx, inp); }
   assert(F.rod.st === 'fight' && F.forceMonster('ironmaw') && F.monster && F.monster.hp > 400, 'a monster takes the hooked fish');

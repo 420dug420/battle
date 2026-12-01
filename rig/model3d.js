@@ -723,7 +723,7 @@ const env = u => u < 0.25 ? u / 0.25 : Math.max(0, 1 - (u - 0.25) / 0.75);      
 /* ---------- fishing states: ladder climb, swim, reel, brace against a pull, haul a rope, rod cast, harpoon throw ----------
    First-pass poses drafted in code (the Animator types of the same names replace them). Loops (climb, swim, reel, brace, haul) run st.u as seconds;
    one-shots (cast, harpoon) run st.u from 0 to 1. A loop is a ring of poses sampled with Catmull-Rom; a one-shot is a list of [u, pose] keys (null = the idle stance). */
-const FISH_PERIOD = { climb: 0.9, swim: 1.2, reel: 0.6, brace: 1.1, haul: 1.0 };
+const FISH_PERIOD = { climb: 0.9, swim: 1.2, reel: 0.6, brace: 1.1, haul: 1.0, catchup: 1.6 };
 const FISH_LOOP = {
   climb: [
     P({ w: 1, py: -0.03, pel: [10, 0, 0], head: [-16, 0], hand: [-0.1, 0.98, 0.3], blade: [0, -0.6, 0.5], far: [0.12, 0.5, 0.32], legN: [-52, 0, 94, 0, 0], legF: [16, 0, 36, 0, 0] }),
@@ -735,6 +735,9 @@ const FISH_LOOP = {
   brace: [
     P({ w: 1, py: -0.06, pel: [-16, -8, 0], head: [4, 0], hand: [-0.18, 0.44, 0.38], blade: [0, 0.95, 0.9], far: [0.2, 0.3, 0.3], legN: [-48, 0, 58, 0, 0], legF: [40, 0, 48, 0, 0] }),
     P({ w: 1, py: -0.08, pel: [-20, -10, 1], head: [6, 0], hand: [-0.18, 0.46, 0.34], blade: [0, 1.05, 0.9], far: [0.2, 0.32, 0.28], legN: [-50, 0, 62, 0, 0], legF: [42, 0, 52, 0, 0] })],
+  catchup: [                                                                                    // a catch held up in both arms, overhead, a little sway
+    P({ w: 1, py: 0, pel: [-5, 0, 0], head: [-14, 0], hand: [-0.06, 1.25, 0.12], blade: [0, 0.2, 1], far: [0.1, 1.25, 0.2], legN: [-8, 0, 16, 0, 0], legF: [8, 0, 14, 0, 0] }),
+    P({ w: 1, py: -0.01, pel: [-7, 3, 0], head: [-16, 0], hand: [-0.06, 1.2, 0.1], blade: [0, 0.2, 1], far: [0.1, 1.2, 0.18], legN: [-10, 0, 18, 0, 0], legF: [10, 0, 16, 0, 0] })],
   haul: [
     P({ w: 1, py: -0.06, pel: [-18, -12, 0], head: [4, 0], hand: [-0.15, 0.3, 0.54], blade: [0, -0.5, 0.8], far: [0.15, 0.56, 0.38], legN: [-44, 0, 54, 0, 0], legF: [36, 0, 46, 0, 0] }),
     P({ w: 1, py: -0.04, pel: [-8, -6, 0], head: [2, 0], hand: [-0.15, 0.58, 0.34], blade: [0, -0.5, 0.8], far: [0.15, 0.28, 0.56], legN: [-40, 0, 50, 0, 0], legF: [32, 0, 42, 0, 0] })],
@@ -756,7 +759,9 @@ function fishSeq(S, u, f) {
 }
 M3.statePose = function (f) {
   const st = f.st, two = f.two ? 2 : 1, k = st.kind, u = Math.max(0, Math.min(1, st.u || 0));
-  if (FISH_PERIOD[k]) { const LF = CLOOP[k + two]; if (LF) return loopSample(LF, st.u || 0); const K = FISH_LOOP[k]; return fishTwo(sample(K, (((st.u || 0) / FISH_PERIOD[k]) % 1 + 1) % 1 * K.length, true), f); }   // fishing loops: a made one, else the built-in ring of poses
+  if (FISH_PERIOD[k]) { const LF = CLOOP[k + two]; let r; if (LF) r = loopSample(LF, st.u || 0); else { const K = FISH_LOOP[k]; r = fishTwo(sample(K, (((st.u || 0) / FISH_PERIOD[k]) % 1 + 1) % 1 * K.length, true), f); }
+    if (st.rod && (k === 'reel' || k === 'brace') && r) { const a = st.rod; r = Object.assign({}, r, { hand: [r.hand[0], r.hand[1] + a * .3, r.hand[2] - a * .05], far: r.far ? [r.far[0], r.far[1] + a * .3, r.far[2] - a * .04] : r.far, pel: r.pel ? [r.pel[0] - a * 8, r.pel[1], r.pel[2]] : r.pel, blade: r.blade ? [r.blade[0], r.blade[1] + a * .35, r.blade[2]] : r.blade }); }   // W lifts the rod, S drops the tip: an offset on top of the pose
+    return r; }   // fishing loops: a made one, else the built-in ring of poses
   if (k === 'cast' || k === 'harpoon') { const CF = ONE[k + two]; if (CF) return sampleT(CF.keys, CF.T, u * CF.len); return fishSeq(FISH_SEQ[k], u, f); }
   if (k === 'launched') { const LL = CLOOP['launched' + two]; if (LL) return loopSample(LL, st.u || 0); return sample(KEYS.wounded, ((f.t || 0) * 2.2) % 2, true); }   // juggled: flailing in the air
   if (k === 'strut') { const LS = CLOOP['strut' + two]; return LS ? loopSample(LS, st.u || 0) : null; }                                         // Motley's walk: a made one, or the plain walk with a hip sway added in pose
@@ -1014,7 +1019,7 @@ M3.registerAnim = function (def) {
     for (const k of ks) add(k, k.f);
     if (T[0] > 0) { keys.unshift(M3.buildPose(ks[0], two)); T.unshift(0); }
     keys.push(M3.buildPose(ks[0], two)); T.push(L);
-    CLOOP[typ + (two ? 2 : 1)] = { keys, T, len: L, period: def.loop || ({ idle: 3, shieldup: 1.2, launched: 1, block: 1.2, stun: 1.333, picklock: 1, strut: 0.55, climb: 0.9, swim: 1.2, reel: 0.6, brace: 1.1, haul: 1 })[typ] || 0.55 };
+    CLOOP[typ + (two ? 2 : 1)] = { keys, T, len: L, period: def.loop || ({ idle: 3, shieldup: 1.2, launched: 1, block: 1.2, stun: 1.333, picklock: 1, strut: 0.55, climb: 0.9, swim: 1.2, reel: 0.6, brace: 1.1, haul: 1, catchup: 1.6 })[typ] || 0.55 };
   }
   return true;
 };

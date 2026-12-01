@@ -88,14 +88,15 @@ export class Life {
 export const spoilTime = S => 180 * (S.fresh || 1);                             // seconds until a catch is worth its minimum
 export const freshness = (item, t, S) => S.live ? 1 : clamp(1 - (t - item.t0) / spoilTime(S), .3, 1);
 export const itemValue = (item, t, S) => Math.round(item.value * freshness(item, t, S) * (S.live && item.rarity !== 'common' ? 1.25 : 1));
+const BIG_LEN = 1;                                                  // metres: at this size and over a catch is hung on the rigging
 const mkItem = (f, t, extra) => Object.assign({ id: f.sp.id, name: (f.rank.k === 'normal' ? '' : f.rank.k[0].toUpperCase() + f.rank.k.slice(1) + ' ') + f.sp.name, rank: f.rank.k, biome: f.biome, len: +(f.sp.len * f.rank.size).toFixed(2), value: Math.max(1, Math.round(f.sp.value * f.rank.value)), rarity: f.sp.rarity, t0: t, crit: !!f.crit }, extra || {});
 
 /* ---------- the angler, the pots, the monster ---------- */
 export class Fishing {
   constructor(ocean, boat, seed) {
     this.O = ocean; this.B = boat; this.rng = makeRng((seed >>> 0) || 1); this.life = new Life(this.rng); this.t = 0; this.gold = 600;
-    this.baits = { worm: 6, shrimp: 3, cut: 2, chum: 0 }; this.catch = []; this.msgs = []; this.pots = []; this.nid = 1; this.mg = null; this.monster = null; this.carcass = null; this.fx = []; this.harp = []; this.harpStuck = 0; this.harpCd = 0; this.mateCd = 3;
-    this.rod = { st: 'stowed', bait: 'worm', charge: 0, castU: 0, lure: { x: 0, d: 0 }, castT: 0, from: { x: 0, h: 2 }, face: 1, line: 0, bite: null, fish: null, T: 0, D: 0, dive: 0, mode: 'rest', modeT: 0, dir: 1, stam: 1, strain: 0, slack: 0, alongside: 0, hookT: 0, att: null, lost: 0, throwT: 0 };
+    this.baits = { worm: 6, shrimp: 3, cut: 2, chum: 0 }; this.catch = []; this.mounts = []; this.msgs = []; this.pots = []; this.nid = 1; this.mg = null; this.monster = null; this.carcass = null; this.fx = []; this.harp = []; this.harpStuck = 0; this.harpCd = 0; this.mateCd = 3;
+    this.rod = { rodA: 0, air: 0, jit: 0, t: 0, jt: 0, wrong: 0, st: 'stowed', bait: 'worm', charge: 0, castU: 0, lure: { x: 0, d: 0 }, castT: 0, from: { x: 0, h: 2 }, face: 1, line: 0, bite: null, fish: null, T: 0, D: 0, dive: 0, mode: 'pull', modeT: 0, dir: 1, stam: 1, strain: 0, slack: 0, alongside: 0, hookT: 0, att: null, lost: 0, throwT: 0 };
     this.stats = { caught: 0, fled: 0, monsters: 0, earned: 0 };
   }
   say(text, k) { this.msgs.push({ text, k: k || '', t: this.t }); if (this.msgs.length > 40) this.msgs.shift(); }
@@ -112,7 +113,7 @@ export class Fishing {
   atQuay() { return this.B.x < 34 && Math.abs(this.B.vx) < 1.6; }
   sell() {
     if (!this.atQuay()) { this.say('Bring the boat alongside the quay to sell', 'warn'); return 0; }
-    let g = 0, n = this.catch.length; for (const c of this.catch) g += itemValue(c, this.t, this.S); this.catch = [];
+    const all = this.catch.concat(this.mounts); let g = 0, n = all.length; for (const c of all) g += itemValue(c, this.t, this.S); this.catch = []; this.mounts = [];
     if (this.carcass) { g += this.carcass.value; this.say('Trophy: ' + this.carcass.name + ' hauled up the slip, +' + this.carcass.value + ' G', 'good'); this.carcass = null; this.B.carry = 0; n++; }
     this.gold += g; this.stats.earned += g; if (n) this.say('Sold ' + n + ' for ' + g + ' G', 'good'); else this.say('Nothing to sell', 'warn'); return g;
   }
@@ -223,13 +224,13 @@ export class Fishing {
       if (R.castT <= 0) { R.lure = { x: R.target.x, d: 0 }; R.st = 'wait'; R.jig = false; R.lim = 45; this.fx.push({ k: 'splash', x: R.lure.x, t: .8 }); R.waitT = 0; } return; }
     if (R.st === 'wait') {
       R.waitT += dt; R.castU = 0; const L = R.lure, sb = seabed(L.x), reeling = !!inp.reel; R.moving = reeling; R.jig = reeling;
-      if (reeling) { const dx = tip.x - L.x; L.x += Math.sign(dx) * Math.min(Math.abs(dx), 2.4 * dt); L.d = Math.max(0, L.d - .9 * dt); if (Math.abs(dx) < 2.2 && L.d < 1.2) { R.st = 'ready'; if (R.bait !== 'lure') this.say('Reeled in. The bait is still on'); R.keepBait = true; if (R.bait !== 'lure') this.baits[R.bait] = (this.baits[R.bait] || 0) + (R.bait === 'live' ? 0 : 1); return; } }
+      if (reeling) { const dx = tip.x - L.x; L.x += Math.sign(dx) * Math.min(Math.abs(dx), 3 * dt); L.d = Math.max(0, L.d - 2.6 * dt); R.lim = Math.max(.5, L.d); if (Math.abs(dx) < 2.2 && L.d < 1.2) { R.st = 'ready'; if (R.bait !== 'lure') this.say('Reeled in. The bait is still on'); R.keepBait = true; if (R.bait !== 'lure') this.baits[R.bait] = (this.baits[R.bait] || 0) + (R.bait === 'live' ? 0 : 1); return; } }
       else { R.lim = clamp((R.lim == null ? 45 : R.lim) + (inp.down ? 22 * dt : 0), 4, Math.min(sb - .4, 900)); L.d = Math.min(R.lim, L.d + (inp.down ? 4 : 2) * dt); }
       return; }
     if (R.st === 'bite') { R.bite.t -= dt; if (inp.hook) this.setHook(); else if (R.bite.t <= 0) { const f = R.bite.f; this.say(R.bait === 'lure' ? 'Too slow: it let go' : 'It took the bait and let go', 'warn'); f.st = 'swim'; f.cd = 4; R.bite = null; R.st = 'wait'; R.waitT = 0; } return; }
     if (R.st === 'fight') { this.fight(dt, ctx, inp); return; }
     if (R.st === 'alongside') { R.alongside -= dt; if (R.alongside <= 0) { this.say('It was too heavy: it slid off the hook', 'bad'); this.flee(R.fish); this.clearRod(); } return; }
-    if (R.st === 'landed') { R.landT -= dt; if (R.landT <= 0) R.st = 'ready'; }
+    if (R.st === 'landed') { R.landT -= dt; if (R.landT <= 0) { this.stowHeld(); R.st = 'ready'; } }
   }
   stepRodBite(dt, atts) {
     const R = this.rod; if (R.st !== 'wait' || !R.att) return;
@@ -238,45 +239,57 @@ export class Fishing {
       else if (R.bait !== 'lure' && this.rng() < .08) { this.say('Something picked the bait off', 'warn'); R.st = 'ready'; return; } }
   }
   setHook() {
-    const R = this.rod, f = R.bite.f; R.bite = null; R.fish = f; f.st = 'hooked'; f.hookX = f.x; R.st = 'fight'; R.dir = f.dir; R.D = clamp(Math.abs(R.lure.x - R.from.x), 3, 60); R.T = .3; R.stam = 1; R.strain = 0; R.slack = 0; R.mode = 'rest'; R.modeT = 1.2; R.dive = .2; R.liveBait = R.bait === 'live';
-    f.sp.monster ? 0 : this.say('Hooked: ' + f.sp.name.toLowerCase() + '. Hold SPACE to reel, let go when it runs', 'bite');
+    const R = this.rod, f = R.bite.f; R.bite = null; R.fish = f; f.st = 'hooked'; f.hookX = f.x; R.st = 'fight'; R.dir = Math.sign(R.lure.x - R.from.x) || R.face; R.D = clamp(Math.abs(R.lure.x - R.from.x), 7, 60); R.T = .15; R.stam = 1; R.mode = 'pull'; R.modeT = 1.5; R.dive = .2; R.air = 0; R.jit = 0; R.rodA = 0; R.liveBait = R.bait === 'live';
+    f.sp.monster ? 0 : this.say(this.stats.caught + this.stats.fled < 2 ? 'Hooked. Hold W to lift the rod and SPACE to reel. Drop the rod with S when it leaps or thrashes, and do not reel while it runs' : 'Hooked: ' + f.sp.name.toLowerCase(), 'bite');
   }
   clearRod() { const R = this.rod; R.st = 'ready'; R.fish = null; R.bite = null; R.T = 0; R.att = null; R.lost = 0; }
   flee(f) { if (!f) return; this.life.spook(f.x); f.st = 'flee'; f.t = 0; f.dir = -f.dir; f.td = f.d; if (!this.life.fish.includes(f) && !this.life.crawl.includes(f)) this.life.fish.push(f); this.stats.fled++; }
-  /* the fight. T is line tension 0..1.1. Reel while it rests, ease off when it runs, lean against its direction */
+  /* the fight. One meter: line tension T, 0 to 1, and the line parts at 1.
+     W lifts the rod and S drops its tip (R.rodA, -1..1). Lift it against a fish that pulls, runs or dives. Drop it when the fish leaps at the surface or goes wild.
+     Doing the wrong one makes tension climb. Reeling (Space) while it runs makes tension climb. Reeling at any other time is fine, and while you reel
+     tension slowly drains, far more slowly the bigger the fish. Under 5 m it is caught. */
   fight(dt, ctx, inp) {
-    const R = this.rod, f = R.fish, mon = this.monster && this.monster.f === f ? this.monster : null, sp = f.sp, size = mon ? Math.min(9, f.len * .55) : Math.min(5.5, f.len);
+    const R = this.rod, f = R.fish, mon = this.monster && this.monster.f === f ? this.monster : null, size = mon ? Math.min(9, f.len * .55) : Math.min(5.5, f.len);
     const LS = 1 + .12 * (this.S.rods - 1);
+    R.t = (R.t || 0) + dt; R.jt = (R.jt || 0) + dt;
+    const want = (inp.up ? 1 : 0) - (inp.down ? 1 : 0), a0 = R.rodA || 0; R.rodA = clamp(want ? a0 + (want - a0) * Math.min(1, dt * 5) : a0 - a0 * Math.min(1, dt * 2.2), -1, 1);
     R.modeT -= dt; if (R.modeT <= 0 && !(mon && mon.intro > 0)) {
-      const low = R.stam < .35, r = this.rng(), pm = mon ? .1 : 0;
-      R.mode = r < (low ? .6 : .3) ? 'rest' : r < (low ? .8 : .72) ? 'run' : r < (low ? .9 : .86) + pm * .2 ? 'surge' : 'dive'; R.modeT = R.mode === 'rest' ? 1 + this.rng() * 1.6 : R.mode === 'surge' ? .9 + this.rng() * .7 : 1.3 + this.rng() * 1.8; if (R.mode === 'run' || R.mode === 'surge') R.dir = this.rng() < .5 ? -R.dir : R.dir; }
-    if (mon && mon.intro > 0) { mon.intro -= dt; R.mode = 'surge'; R.modeT = .4; }
-    const base = (mon ? .62 + .05 * size : .3 + .13 * size) * (mon ? .5 + .5 * clamp(mon.hp / mon.maxHp, 0, 1) : 1), mm = { rest: .38, run: .9, surge: 1.35, dive: 1.05 }[R.mode];
-    const lean = inp.lean || 0, against = lean && lean === -R.dir ? .74 : lean === R.dir ? 1.1 : 1, reel = inp.reel && !(R.throwT > 0) ? 1 : 0;
-    const F = base * mm * (.55 + .45 * R.stam) * against;
-    const Tt = clamp(F * (reel ? 1.14 : .56) / LS, 0, 1.5); R.T += (Tt - R.T) * Math.min(1, dt * 5); R.pull = F;
-    const away = (R.mode === 'run' || R.mode === 'surge' || R.mode === 'dive') ? F * 3.6 * (reel ? .3 : 1) : F * .5 * (reel ? 0 : 1);
-    const reelPow = reel ? (2.1 + .3 * this.S.haul) * (1 - .45 * R.T) * (1 - clamp(F - .5, 0, .5) * .6) : 0;
-    R.D = clamp(R.D + (away - reelPow) * dt, 0, 300);
-    const drain = (.016 + .075 * Math.max(0, R.T - .22) * (reel ? 1 : .3)) / (.45 + size * .3) * (mon ? .5 : 1) * 1.7; R.stam = clamp(R.stam - drain * dt + (R.mode === 'rest' ? .006 * dt : 0), 0, 1);
-    if (mon && reel && R.T > .3) mon.hp -= mon.maxHp * .008 * dt;
-    R.strain = R.T > .82 ? R.strain + (R.T - .82) * dt * 5 : Math.max(0, R.strain - dt * .8); R.slack = R.T < .1 ? R.slack + dt : Math.max(0, R.slack - dt * 2);
-    const sb = seabed(R.from.x + R.dir * R.D * .8), tgtDive = R.mode === 'dive' ? .95 : .15 + Math.min(.4, size * .06); R.dive += (tgtDive - R.dive) * dt * 1.5;
-    f.x = R.from.x + R.dir * R.D * Math.cos(R.dive); f.d = clamp(R.D * Math.sin(R.dive) + 0.3, .3, sb - .5); f.dir = R.dir; f.ph += dt;
+      const low = R.stam < .35, wts = low ? [.55, .2, .1, .08, .07] : mon ? [.26, .27, .14, .17, .16] : [.3, .27, .15, .15, .13], names = ['pull', 'run', 'dive', 'jump', 'erratic'];
+      let r = this.rng(), k = 0; while (k < 4 && r > wts[k]) { r -= wts[k]; k++; } let m = names[k]; if (m === R.mode && m !== 'pull') m = 'pull';
+      R.mode = m; R.jt = 0; R.modeT = { pull: 1.3 + this.rng() * 1.4, run: 1.4 + this.rng() * 1.2, dive: 1.3 + this.rng() * 1.3, jump: 1.5 + this.rng() * .8, erratic: 1.6 + this.rng() }[m]; }
+    if (mon && mon.intro > 0) { mon.intro -= dt; R.mode = 'run'; R.modeT = .4; }
+    const down = R.mode === 'jump' || R.mode === 'erratic', a = R.rodA, s = down ? clamp((-a + .2) / .6, 0, 1) : clamp((a + .2) / .6, 0, 1), w = 1 - s;
+    const reel = inp.reel && !(R.throwT > 0) ? 1 : 0, power = mon ? 1.8 : .75 + size * .2;
+    let dT = w * .2 * power * (R.mode === 'erratic' ? 1.5 : R.mode === 'jump' ? 1.35 : 1) / LS; if (reel && R.mode === 'run') dT += .3 * power / LS;
+    const decay = reel && R.mode !== 'run' && w < .35 ? .12 * (1 + .1 * (this.S.rods - 1)) / (1 + .5 * Math.pow(size, 1.2) * (mon ? 1.6 : 1)) : 0;
+    R.T = clamp(R.T + (dT - decay) * dt, 0, 1.2); R.pull = power * (R.mode === 'pull' ? .3 : .8); R.wrong = w;
+    const spd = { pull: .2, run: 3.4, dive: 1.5, jump: .5, erratic: 1.1 }[R.mode] * (.5 + size * .3) * (.45 + .55 * R.stam) * (mon ? 1.1 : 1), away = R.mode === 'pull' ? 0 : spd;
+    const reelPow = reel ? (2 + .3 * this.S.haul) * (.5 + .5 * s) * (1 + (1 - R.stam) * .7) / (1 + size * .1) * (R.mode === 'run' ? .25 : 1) : 0;
+    R.D = clamp(R.D + (away - reelPow) * dt, mon ? 6 : 0, 300);
+    R.stam = clamp(R.stam - (.02 + (reel && w < .4 ? .05 : 0)) / (.45 + size * .3) * (mon ? .5 : 1) * 1.7 * dt + (R.mode === 'pull' ? .004 * dt : 0), 0, 1);
+    if (mon && reel && w < .4) mon.hp -= mon.maxHp * .008 * dt;
+    const sb = seabed(R.from.x + R.dir * R.D * .8), tgt = { pull: .15 + Math.min(.4, size * .06), run: .12, dive: .95, jump: .03, erratic: .1 }[R.mode];
+    R.dive += (tgt - R.dive) * Math.min(1, dt * (down ? 4 : 1.5));
+    R.air += ((R.mode === 'jump' ? Math.abs(Math.sin(R.jt * Math.PI / .8)) * (.7 + size * .45) : 0) - R.air) * Math.min(1, dt * 14);
+    R.jit += ((R.mode === 'erratic' ? Math.sin(R.t * 11) * .9 + Math.sin(R.t * 17.3) * .5 : 0) - R.jit) * Math.min(1, dt * 10);
+    f.x = R.from.x + R.dir * (R.D * Math.cos(R.dive) + R.jit); f.d = clamp(R.D * Math.sin(R.dive) + .3 + (R.mode === 'erratic' ? Math.sin(R.t * 13) * .35 : 0), .3, sb - .5); f.air = R.air; f.dir = R.dir; f.ph += dt * (R.mode === 'erratic' ? 2.2 : 1);   // one continuous position: it never changes sides
     if (!mon && !f.sp.monster) this.rollMonster(dt, f);
-    if (R.T >= 1.03 || R.strain >= 1 || R.D >= 296) { this.snap(); return; }
-    if (R.slack > 2.6) { this.say('Slack line: the hook slipped out', 'bad'); if (mon) this.monsterEscape(); else this.flee(f); this.clearRod(); return; }
+    if (R.T >= 1 || R.D >= 296) { this.snap(); return; }
     if (mon && mon.hp <= 0) { this.monsterDies(); return; }
-    if (!mon && R.D <= 1.7 && R.stam < .42) {
-      if (f.len > 2.6) { R.st = 'alongside'; R.alongside = 9; this.say(f.sp.name + ' alongside: too big to lift. HARPOON it (H)!', 'bite'); return; }
-      this.landFish(f); }
+    if (!mon && R.D < 5) this.landFish(f);
   }
   snap() {
     const R = this.rod, f = R.fish, mon = this.monster; this.say('THE LINE SNAPS', 'bad');
     if (mon && mon.f === f) this.monsterEscape(); else this.flee(f);
     R.bait = R.bait === 'live' ? 'lure' : R.bait; this.clearRod(); this.B.tow = 0;
   }
-  landFish(f) { const R = this.rod; R.st = 'landed'; R.landT = .9; R.landed = f; this.stats.caught++; this.addCatch(mkItem(f, this.t)); this.life.remove(f); R.fish = null; R.T = 0; this.fx.push({ k: 'splash', x: f.x, t: .8 }); }
+  landFish(f) {
+    const R = this.rod, it = mkItem(f, this.t), big = it.len >= BIG_LEN; this.stats.caught++; this.life.remove(f); R.fish = null; R.T = 0; R.air = 0; R.st = 'landed'; R.landed = f; this.fx.push({ k: 'splash', x: f.x, t: .8 });
+    if (big && this.mounts.length < this.S.mounts) { this.mounts.push(it); R.landKind = 'mount'; R.landT = 1; R.holdItem = null; this.say(it.name + ' (' + it.len + ' m) hooked onto the rigging', 'good'); }
+    else { R.landKind = 'arms'; R.landT = big ? 1.4 : 2.2; R.holdItem = it; this.say(it.name + ' (' + it.len + ' m) in your arms', 'good'); }
+  }
+  /* big fish hang from the rigging mounts; small ones are carried overhead, then go in the hold */
+  stowHeld() { const R = this.rod; if (R.holdItem) { this.addCatch(R.holdItem); R.holdItem = null; } }
   /* ---------- MONSTER ---------- */
   monsterRate(f) {
     const R = this.rod, b = regionAt(R.from.x).biome, night = this.O.light() < .3, rr = { harbour: 0, shallows: .002, kelp: .004, open: .007, wreck: .012, abyss: .018 }[b] || 0;
@@ -287,14 +300,14 @@ export class Fishing {
   spawnMonster(f, spId) {
     const R = this.rod, sp = spId ? FISH[spId] : this.pickMonster(R.from.x), eaten = f; if (!sp || !R.fish) return false;
     const m = { f: { sp, rank: rankOf('normal'), biome: bio(regionAt(R.from.x).biome), x: eaten.x, d: eaten.d, dir: R.dir, ph: 0, st: 'hooked', len: sp.len, n: this.nid++ }, sp, hp: 450 + sp.len * 110, maxHp: 450 + sp.len * 110, intro: 2.6, stuck: 0, thrash: 0, from: eaten };
-    this.monster = m; R.fish = m.f; R.D = Math.max(R.D, 16); R.stam = 1; R.T = Math.max(R.T, .5); R.strain = 0; R.dive = .5; R.liveBait = false; this.stats.monsters++;
+    this.monster = m; R.fish = m.f; R.D = Math.max(R.D, 16); R.stam = 1; R.T = Math.max(R.T, .4); R.dive = .5; R.liveBait = false; this.stats.monsters++;
     this.say('Something took your ' + eaten.sp.name.toLowerCase() + ' as bait...', 'bad'); this.say('MONSTER: ' + sp.name.toUpperCase() + '. It is pulling the boat. Harpoon it (H) while you fight it', 'bad');
     return true;
   }
-  towAccel() { const m = this.monster; if (!m || this.rod.st !== 'fight') return 0; const R = this.rod, F = R.pull || 0; return R.dir * (R.mode === 'rest' ? .15 : .55 + F * .9) * (.4 + .6 * clamp(m.hp / m.maxHp, 0, 1)) * (1 - m.stuck * .06); }
+  towAccel() { const m = this.monster; if (!m || this.rod.st !== 'fight') return 0; const R = this.rod, F = R.pull || 0; return R.dir * (R.mode === 'pull' ? .15 : .55 + F * .9) * (.4 + .6 * clamp(m.hp / m.maxHp, 0, 1)) * (1 - m.stuck * .06); }
   stepMonster(dt, ctx, inp) {
     const m = this.monster; if (!m) return; const R = this.rod;
-    if (R.st === 'fight' && R.D < 10 + m.sp.len * .35 && (R.mode === 'surge' || R.mode === 'run')) { m.thrash += dt; if (m.thrash > 2.4) { m.thrash = 0; const d = Math.min(14, 4 + m.sp.len * .8); this.B.hp = Math.max(0, this.B.hp - d * (1 - this.S.armor)); this.say(m.sp.name + ' slams the hull: -' + Math.round(d), 'bad'); this.fx.push({ k: 'slam', t: .5 }); } }
+    if (R.st === 'fight' && R.D < 10 + m.sp.len * .35 && (R.mode === 'erratic' || R.mode === 'run' || R.mode === 'jump')) { m.thrash += dt; if (m.thrash > 2.4) { m.thrash = 0; const d = Math.min(14, 4 + m.sp.len * .8); this.B.hp = Math.max(0, this.B.hp - d * (1 - this.S.armor)); this.say(m.sp.name + ' slams the hull: -' + Math.round(d), 'bad'); this.fx.push({ k: 'slam', t: .5 }); } }
     /* the mate throws a harpoon every few seconds while it is in reach */
     if (R.st === 'fight' && this.S.harpoons > 0) { this.mateCd -= dt; if (this.mateCd <= 0) { this.mateCd = this.S.gun ? 2.2 : 4.6; this.throwHarpoon('mate', ctx); } }
     if (R.st === 'fight' && R.throwT > 0) R.throwT -= dt;
@@ -329,7 +342,7 @@ export class Fishing {
   dropRod() { const R = this.rod; if (R.st === 'fight') this.snap(); else if (R.st !== 'stowed') { if (R.fish) this.flee(R.fish); this.clearRod(); R.st = 'stowed'; } }
   summonMonster(id) {
     const R = this.rod; if (this.monster || this.carcass) return false; const x = R.from.x + (R.face || 1) * 22, f = { sp: SPECIES.find(s => !s.monster && s.rarity === 'common'), rank: rankOf('normal'), biome: bio(regionAt(x).biome), x, d: 6, dir: R.face || 1, ph: 0, st: 'hooked', len: .5, n: this.nid++ };
-    R.st = 'fight'; R.fish = f; R.D = 22; R.dir = f.dir; R.stam = 1; R.T = .3; R.strain = 0; R.slack = 0; R.mode = 'rest'; R.modeT = 1; R.dive = .2; return this.spawnMonster(f, id || 'ironmaw');
+    R.st = 'fight'; R.fish = f; R.D = 22; R.dir = f.dir; R.stam = 1; R.T = .3; R.mode = 'pull'; R.modeT = 1; R.dive = .2; R.air = 0; R.jit = 0; return this.spawnMonster(f, id || 'ironmaw');
   }
   /* test and debug helpers */
   forceMonster(id) { const R = this.rod; if (!R.fish) return false; return this.spawnMonster(R.fish, id || 'ironmaw'); }

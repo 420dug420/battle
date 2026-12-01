@@ -128,6 +128,11 @@ export function buildBoat(b) {
   for (let i = 0; i < np; i++) { const col = i % 3, row = Math.floor(i / 3), x = (col - 1) * .85 * (H.B / 1.4), z = pz0, y = .3 + row * .58;
     box(g, .75, .55, .8, TX.wire, x, y, z); info.pots.push({ x, z }); }
   /* fish hold */
+  /* fish mounts: a spar on posts along the near side with a hook for each mount; the view hangs the catch from them */
+  { const nm = tierOf(b, 'rack').mounts, rz0 = Z(-.3), rz1 = Z(.34), rx = near * (cw / 2 + .38), ry = 3.2; info.mounts = [];
+    tube(g, [rx, ry, rz0 - .25], [rx, ry, rz1 + .25], .04, .04, '#4a3a2a'); for (const z of [rz0 - .2, rz1 + .2]) tube(g, [rx, .05, z], [rx, ry, z], .055, .055, '#4a3a2a');
+    if (nm >= 8) { tube(g, [rx, ry - .45, rz0 - .2], [rx, ry, rz0 + 1], .03, .03, '#4a3a2a'); tube(g, [rx, ry - .45, rz1 + .2], [rx, ry, rz1 - 1], .03, .03, '#4a3a2a'); }
+    for (let i = 0; i < nm; i++) { const z = rz0 + (rz1 - rz0) * (nm === 1 ? .5 : i / (nm - 1)); tube(g, [rx, ry, z], [rx, ry - .22, z], .014, .014, '#a8a8a8'); info.mounts.push({ z, y: ry - .22 }); } }
   const hd = tierOf(b, 'hold').k, hz2 = Z(-.18);
   if (hd === 'crate') { box(g, .6, .35, .5, '#8a6a40', .3, .2, hz2); box(g, .6, .35, .5, '#7a5a38', .3, .55, hz2 + .05); }
   if (hd === 'ice') box(g, 1.2, .2, 1, '#5a5a5a', 0, .12, hz2);
