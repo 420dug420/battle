@@ -16475,12 +16475,12 @@ void main(){
   };
   var REGIONS = [
     // the seabed drops away fast: deep water is a short run from port
-    { x0: 0, x1: 40, biome: "harbour", n: "Harbour", d0: 3, d1: 6 },
-    { x0: 40, x1: 140, biome: "shallows", n: "Sunlit Shallows", d0: 6, d1: 25 },
-    { x0: 140, x1: 380, biome: "kelp", n: "Kelp Forest", d0: 25, d1: 80 },
-    { x0: 380, x1: 900, biome: "open", n: "Open Sea", d0: 80, d1: 400 },
-    { x0: 900, x1: 1200, biome: "wreck", n: "Drowned Wreck", d0: 300, d1: 380 },
-    { x0: 1200, x1: 2400, biome: "abyss", n: "The Deep", d0: 600, d1: 3e3 }
+    { x0: 0, x1: 40, biome: "harbour", n: "Harbour", d0: 5, d1: 14 },
+    { x0: 40, x1: 140, biome: "shallows", n: "Sunlit Shallows", d0: 14, d1: 55 },
+    { x0: 140, x1: 380, biome: "kelp", n: "Kelp Forest", d0: 55, d1: 190 },
+    { x0: 380, x1: 900, biome: "open", n: "Open Sea", d0: 190, d1: 900 },
+    { x0: 900, x1: 1200, biome: "wreck", n: "Drowned Wreck", d0: 700, d1: 820 },
+    { x0: 1200, x1: 2400, biome: "abyss", n: "The Deep", d0: 1200, d1: 5e3 }
   ];
   var WORLD_END = 2400;
   var regionAt = (x) => REGIONS.find((r) => x >= r.x0 && x < r.x1) || REGIONS[REGIONS.length - 1];
@@ -16718,10 +16718,10 @@ void main(){
     S("gravefin", "Gravefin shark", "shark", 2.8, 40, ["wreck", "abyss"], "rare", ["#2a2a24", "#4a4a40", "#8a8a80", "#2a2a24", "#6a6a5a"], "scales", { eye: 0.8 }, { iris: "#e0e040" }),
     S("hollowcod", "Hollow cod", "fusi", 1, 12, ["wreck"], "uncommon", ["#8a8a80", "#b8b8b0", "#e0e0d8", "#7a7a70", "#2a2a28"], "scales", { dorsals: 3, h: 1.2 }, { iris: "#e8e8d8" }),
     /* MONSTERS: rare event catches; they take a hooked fish as bait */
-    S("ironmaw", "Ironmaw", "armored", 7.5, 400, ["abyss", "wreck"], "monster", ["#1e2638", "#3a4a66", "#8a8a90", "#1e2638", "#5a6a8a"], "mottle", {}, { speed: 0.6 }),
-    S("leviathan", "Leviathan eel", "eel", 16, 600, ["abyss"], "monster", ["#1a1a2a", "#2a2a40", "#5a5a70", "#3a1a2a", "#6a1a2a"], "scales", { fangs: 10, crest: 1.4, crestCol: "#6a1a2a", frills: true, h: 1.5 }, { glow: true, speed: 0.5, iris: "#e04040" }),
-    S("lanternmother", "Lanternmother", "angler", 6, 500, ["abyss"], "monster", ["#14100c", "#2a2018", "#4a3a2a", "#1a140e", "#2a2018"], "mottle", { lure: 1.2 }, { glow: true, speed: 0.5 }),
-    S("greathammer", "Great hammer", "shark", 5, 350, ["open", "wreck"], "monster", ["#3a4a5a", "#6a7a8a", "#e0e0e0", "#3a4a5a", "#4a5a6a"], "plain", { hammer: true }, { speed: 0.7, iris: "#101010" }),
+    S("ironmaw", "Ironmaw", "armored", 18, 400, ["abyss", "wreck"], "monster", ["#1e2638", "#3a4a66", "#8a8a90", "#1e2638", "#5a6a8a"], "mottle", {}, { speed: 0.6 }),
+    S("leviathan", "Leviathan eel", "eel", 46, 600, ["abyss"], "monster", ["#1a1a2a", "#2a2a40", "#5a5a70", "#3a1a2a", "#6a1a2a"], "scales", { fangs: 10, crest: 1.4, crestCol: "#6a1a2a", frills: true, h: 1.5 }, { glow: true, speed: 0.5, iris: "#e04040" }),
+    S("lanternmother", "Lanternmother", "angler", 15, 500, ["abyss"], "monster", ["#14100c", "#2a2018", "#4a3a2a", "#1a140e", "#2a2018"], "mottle", { lure: 1.2 }, { glow: true, speed: 0.5 }),
+    S("greathammer", "Great hammer", "shark", 13, 350, ["open", "wreck"], "monster", ["#3a4a5a", "#6a7a8a", "#e0e0e0", "#3a4a5a", "#4a5a6a"], "plain", { hammer: true }, { speed: 0.7, iris: "#101010" }),
     /* sharks (not monsters) */
     S("blacktip", "Blacktip reef shark", "shark", 1.5, 22, ["shallows", "open"], "uncommon", ["#6a6a60", "#a8a89a", "#f0ece0", "#1a1a1a", "#1a1a1a"], "plain", {}, { iris: "#101010" }),
     S("nurseshark", "Nurse shark", "shark", 2.4, 20, ["shallows", "kelp"], "common", ["#7a5a3a", "#9a7a52", "#d8c4a0", "#7a5a3a", "#5a4028"], "plain", { blunt: 1.6, barbels: true, round: true, dorsalAt: 0.5, tailLen: 1.6, tailH: 0.6, eye: 0.6 }, { iris: "#c8a040" }),
@@ -16734,9 +16734,9 @@ void main(){
     S("goblinshark", "Goblin shark", "shark", 3, 46, ["abyss"], "rare", ["#c88a8a", "#d8a0a0", "#ecd0c8", "#b87a7a", "#a06060"], "plain", { goblin: true, jaw: 1.2, teeth: 10, teethLen: 1.6, dorsal: 0.6, tailH: 0.7, eye: 0.7 }, { iris: "#101010" }),
     S("lanternshark", "Lantern shark", "shark", 0.4, 9, ["abyss"], "common", ["#1a1a24", "#2a2a38", "#3a3a50", "#1a1a24", "#2a2a38"], "plain", { eye: 1.8 }, { glow: true, iris: "#40e0e0" }),
     /* more MONSTERS */
-    S("palebehemoth", "Pale Behemoth", "whale", 27, 900, ["open", "abyss"], "monster", ["#4a5a6a", "#7a8a9a", "#c8ccd0", "#4a5a6a", "#9aa4ae"], "pleats", { barnacles: true }, { speed: 0.25, vswim: true, iris: "#e0e0a0" }),
-    S("megalodon", "Megalodon", "shark", 16, 800, ["open", "abyss"], "monster", ["#3a4248", "#6a747a", "#e0e0d8", "#3a4248", "#4a545a"], "scales", { blunt: 1.7, jaw: 1.8, mega: true, teeth: 14, teethLen: 1.6, eye: 0.7, dorsal: 1.1 }, { speed: 0.45, iris: "#101010" }),
-    S("tuskjaw", "Tuskjaw", "lobefin", 7, 450, ["kelp", "wreck"], "monster", ["#3a3a20", "#6a6a3a", "#b0a878", "#4a4a28", "#2a2a14"], "scales", {}, { speed: 0.5, iris: "#e8a020" })
+    S("palebehemoth", "Pale Behemoth", "whale", 70, 900, ["open", "abyss"], "monster", ["#4a5a6a", "#7a8a9a", "#c8ccd0", "#4a5a6a", "#9aa4ae"], "pleats", { barnacles: true }, { speed: 0.25, vswim: true, iris: "#e0e0a0" }),
+    S("megalodon", "Megalodon", "shark", 36, 800, ["open", "abyss"], "monster", ["#3a4248", "#6a747a", "#e0e0d8", "#3a4248", "#4a545a"], "scales", { blunt: 1.7, jaw: 1.8, mega: true, teeth: 14, teethLen: 1.6, eye: 0.7, dorsal: 1.1 }, { speed: 0.45, iris: "#101010" }),
+    S("tuskjaw", "Tuskjaw", "lobefin", 16, 450, ["kelp", "wreck"], "monster", ["#3a3a20", "#6a6a3a", "#b0a878", "#4a4a28", "#2a2a14"], "scales", {}, { speed: 0.5, iris: "#e8a020" })
   ]);
   var CRITTERS = Object.fromEntries([
     S("rockcrab", "Rock crab", "crab", 0.2, 3, ["shallows", "kelp", "open"], "common", ["#8a3a2a", "#a04a30", "#e0c0a0", "#a04a30", "#6a2a1a"], "spots"),
@@ -16761,7 +16761,7 @@ void main(){
   var RARITY_W = { common: 10, uncommon: 4, rare: 1.2, legend: 0.3, monster: 0 };
   var bio = (b) => b === "harbour" ? "shallows" : b;
   var clamp = (v2, a, b) => Math.max(a, Math.min(b, v2));
-  var DEPTH = { shallows: [1, 15], kelp: [4, 40], open: [8, 90], abyss: [60, 400], wreck: [15, 150] };
+  var DEPTH = { shallows: [1, 30], kelp: [5, 90], open: [12, 260], abyss: [90, 900], wreck: [25, 420] };
   var BAITS = {
     worm: { n: "Worm", cost: 1, buy: 6, r: 10, def: 0.08, t: { fusi: 0.9, deep: 0.9, tall: 0.8, puff: 0.8, cat: 0.8, eel: 0.35, cuda: 0.3, tuna: 0.12, armored: 0.3, crab: 0.9, lobster: 0.5, shrimp: 0.6, isopod: 0.4, squid: 0.3, octo: 0.5, worm: 0.6, blob: 0.4 } },
     shrimp: { n: "Shrimp", cost: 2, buy: 4, r: 11, def: 0.08, t: { fusi: 1, deep: 0.8, tall: 1, puff: 0.6, cat: 0.5, cuda: 0.6, tuna: 0.5, eel: 0.4, fang: 0.3, crab: 0.6, lobster: 0.8, squid: 0.9, octo: 0.8, shrimp: 0.3, worm: 0.3 } },
@@ -16796,7 +16796,7 @@ void main(){
       this.crawl = [];
       this.nid = 1;
       this.spooked = [];
-      this.target = 38;
+      this.target = 58;
       this.crawlTarget = 36;
     }
     pickRank() {
@@ -17328,7 +17328,7 @@ void main(){
           R.lure = { x: R.target.x, d: 0 };
           R.st = "wait";
           R.jig = false;
-          R.lim = 30;
+          R.lim = 45;
           this.fx.push({ k: "splash", x: R.lure.x, t: 0.8 });
           R.waitT = 0;
         }
@@ -17352,8 +17352,8 @@ void main(){
             return;
           }
         } else {
-          R.lim = clamp((R.lim == null ? 30 : R.lim) + (inp.down ? 8 * dt : 0), 4, Math.min(sb - 0.4, 420));
-          L.d = Math.min(R.lim, L.d + 1.3 * dt);
+          R.lim = clamp((R.lim == null ? 45 : R.lim) + (inp.down ? 22 * dt : 0), 4, Math.min(sb - 0.4, 900));
+          L.d = Math.min(R.lim, L.d + (inp.down ? 4 : 2) * dt);
         }
         return;
       }
@@ -17471,7 +17471,7 @@ void main(){
       R.pull = F2;
       const away = R.mode === "run" || R.mode === "surge" || R.mode === "dive" ? F2 * 3.6 * (reel ? 0.3 : 1) : F2 * 0.5 * (reel ? 0 : 1);
       const reelPow = reel ? (2.1 + 0.3 * this.S.haul) * (1 - 0.45 * R.T) * (1 - clamp(F2 - 0.5, 0, 0.5) * 0.6) : 0;
-      R.D = clamp(R.D + (away - reelPow) * dt, 0, 170);
+      R.D = clamp(R.D + (away - reelPow) * dt, 0, 300);
       const drain = (0.016 + 0.075 * Math.max(0, R.T - 0.22) * (reel ? 1 : 0.3)) / (0.45 + size * 0.3) * (mon ? 0.5 : 1) * 1.7;
       R.stam = clamp(R.stam - drain * dt + (R.mode === "rest" ? 6e-3 * dt : 0), 0, 1);
       if (mon && reel && R.T > 0.3) mon.hp -= mon.maxHp * 8e-3 * dt;
@@ -17484,7 +17484,7 @@ void main(){
       f.dir = R.dir;
       f.ph += dt;
       if (!mon && !f.sp.monster) this.rollMonster(dt, f);
-      if (R.T >= 1.03 || R.strain >= 1 || R.D >= 168) {
+      if (R.T >= 1.03 || R.strain >= 1 || R.D >= 296) {
         this.snap();
         return;
       }
@@ -17571,7 +17571,7 @@ void main(){
       const m = this.monster;
       if (!m) return;
       const R = this.rod;
-      if (R.st === "fight" && R.D < 14 && (R.mode === "surge" || R.mode === "run")) {
+      if (R.st === "fight" && R.D < 10 + m.sp.len * 0.35 && (R.mode === "surge" || R.mode === "run")) {
         m.thrash += dt;
         if (m.thrash > 2.4) {
           m.thrash = 0;
@@ -17632,8 +17632,8 @@ void main(){
       if (!tgt || this.S.harpoons <= 0 || this.harpStuck + this.harp.filter((h) => !h.done).length >= this.harpCap()) return false;
       if (by === "player" && this.harpCd > 0) return false;
       const from = (ctx || this.ctx).tip, dx2 = tgt.x - from.x;
-      if (Math.abs(dx2) > 40 || tgt.d > 16) {
-        if (by === "player") this.say(tgt.d > 16 ? "It is too deep for a harpoon" : "Out of range", "warn");
+      if (Math.abs(dx2) > 60 || tgt.d > 30) {
+        if (by === "player") this.say(tgt.d > 30 ? "It is too deep for a harpoon" : "Out of range", "warn");
         return false;
       }
       this.harpCd = by === "player" ? this.S.gun ? 1.2 : 2.4 : 0;
@@ -18632,7 +18632,7 @@ void main(){
     return "rgba(" + v2.join(",") + "," + a + ")";
   };
   var BIOWATER = { harbour: "#2f5a58", shallows: "#2a7a7c", kelp: "#27603f", open: "#1d4a78", wreck: "#2e4a46", abyss: "#0b1a2e" };
-  var depthY = (YS, d) => YS + 14 + 26 * Math.sqrt(Math.max(0, d));
+  var depthY = (YS, d) => YS + 14 + 34 * Math.pow(Math.max(0, d), 0.72);
   function sky(S2) {
     const { g: g2, W: W3, HZ, t, day, storm, tod, O: O2 } = S2, dusk = Math.max(0, 1 - Math.abs(Math.abs(tod - 0.5) - 0.25) / 0.075) * (1 - storm * 0.7);
     const top = mixc(mixc("#03050b", "#2f5f96", day), "#14181c", storm * 0.75), mid = mixc(mixc("#080c18", "#6a9ac4", day), "#2a3034", storm * 0.7), hor = mixc(mixc("#10161e", "#b8d0dc", day), "#3a4044", storm * 0.7);
@@ -18784,7 +18784,7 @@ void main(){
         const a = Math.max(nightv, storm * 0.7), ang = t * 0.9, bl2 = 300 + Math.sin(ang) * 60;
         g2.save();
         g2.globalCompositeOperation = "lighter";
-        const bg2 = g2.createLinearGradient(lx2, 0, lx2 + Math.cos(ang) * bl2, 0);
+        const bg3 = g2.createLinearGradient(lx2, 0, lx2 + Math.cos(ang) * bl2, 0);
         const dirx = Math.cos(ang), spread = 14 + Math.abs(Math.sin(ang)) * 10;
         g2.fillStyle = "rgba(255,230,160," + a * 0.13 * Math.abs(dirx) + ")";
         g2.beginPath();
@@ -18806,10 +18806,11 @@ void main(){
   function underwater(S2, boatX) {
     const { g: g2, W: W3, H: H2, YS, camX: camX2, camY: camY2, t, day, storm, O: O2, depthY: dY, wx: wx3 } = S2, bottom = H2 + camY2 + 40;
     const reg = S2.reg, surf = mixc("#0b1418", BIOWATER[reg.biome], day * 0.9 + 0.1), deep = mixc("#010204", BIOWATER[reg.biome], 0.08 + day * 0.06);
-    const gr2 = g2.createLinearGradient(0, YS - 20, 0, dY(YS, 450));
+    const gr2 = g2.createLinearGradient(0, YS - 20, 0, dY(YS, 500));
     gr2.addColorStop(0, surf);
-    gr2.addColorStop(0.14, mixc(surf, deep, 0.45));
-    gr2.addColorStop(0.4, mixc(surf, deep, 0.8));
+    gr2.addColorStop(0.05, mixc(surf, deep, 0.3));
+    gr2.addColorStop(0.14, mixc(surf, deep, 0.66));
+    gr2.addColorStop(0.3, mixc(surf, deep, 0.92));
     gr2.addColorStop(1, deep);
     g2.fillStyle = gr2;
     g2.beginPath();
@@ -18820,15 +18821,27 @@ void main(){
     g2.lineTo(W3, bottom);
     g2.lineTo(0, bottom);
     g2.fill();
+    for (const [p, hmax, mixk] of [[0.5, 210, 0.55], [0.75, 120, 0.38]]) {
+      const wd2 = mixc(deep, BIOWATER[reg.biome], 0.1 + day * 0.1), col = mixc(wd2, "#000000", mixk);
+      g2.fillStyle = col;
+      g2.beginPath();
+      g2.moveTo(0, bottom);
+      for (let x = 0; x <= W3 + 8; x += 8) {
+        const X = camX2 + (x - W3 * 0.5) / (S2.PXU * p), sb = S2.seabed(X * p + camX2 * (1 - p)), n = Math.sin(X * 0.031) * 0.5 + Math.sin(X * 77e-4 + 2) * 0.8 + Math.sin(X * 0.11) * 0.15 + 0.9;
+        g2.lineTo(x, dY(YS, sb) - hmax * clamp2(n * 0.55, 0.05, 1) * (1 - (S2.seabed(camX2) > 600 ? 0.4 : 0)) - 24);
+      }
+      g2.lineTo(W3 + 8, bottom);
+      g2.fill();
+    }
     const sbs = [];
     for (let x = 0; x <= W3 + 4; x += 4) {
       const X = wx3(x), r = S2.regionAt(X), sb = S2.seabed(X);
       sbs.push(dY(YS, sb));
-      g2.fillStyle = rgba(BIOWATER[r.biome], 0.16 + day * 0.14);
-      g2.fillRect(x, YS - O2.height(X) * S2.PXU, 4, bottom - YS);
+      g2.fillStyle = rgba(BIOWATER[r.biome], 0.1 + day * 0.08);
+      g2.fillRect(x, YS - O2.height(X) * S2.PXU, 4, Math.min(bottom - YS, 700));
     }
     for (let x = 0, i15 = 0; x <= W3; x += 4, i15++) {
-      const X = wx3(x), r = S2.regionAt(X), y = sbs[i15], depthFade = clamp2(1 - S2.seabed(X) / 120, 0.15, 1) * day;
+      const X = wx3(x), r = S2.regionAt(X), y = sbs[i15], depthFade = clamp2(1 - S2.seabed(X) / 320, 0.12, 1) * day;
       const sand = r.biome === "abyss" ? "#0a0c10" : r.biome === "wreck" ? "#2a2a28" : mixc("#140e08", r.biome === "kelp" ? "#5a4a30" : "#9a8a60", depthFade * 0.8 + 0.12);
       g2.fillStyle = sand;
       g2.fillRect(x, y, 4, bottom - y);
@@ -18844,7 +18857,7 @@ void main(){
     for (let c = Math.floor(wx3(-40) / 3); c < wx3(W3 + 40) / 3; c++) {
       const X = c * 3 + hash(c) * 2, r = S2.regionAt(X), h1 = hash(c * 7.3), sb = S2.seabed(X), y = dY(YS, sb), x = S2.sx(X);
       if (x < -80 || x > W3 + 80) continue;
-      const lt = clamp2(day * (1 - sb / 160), 0.12, 1);
+      const lt = clamp2(day * (1 - sb / 420), 0.1, 1);
       if (r.biome === "kelp" && h1 < 0.5) {
         const hh2 = 40 + hash(c + 4) * 60 + S2.PXU * 0;
         g2.strokeStyle = mixc("#06100a", "#3f7a2e", lt);
@@ -18971,6 +18984,33 @@ void main(){
       const dd2 = (py - YS) / 220;
       g2.fillStyle = "rgba(200,220,220," + 0.16 * (1 - clamp2(dd2, 0, 0.8)) + ")";
       g2.fillRect(px2 | 0, py | 0, 1, 1);
+    }
+    if (day > 0.2 && storm < 0.85) {
+      g2.save();
+      g2.globalCompositeOperation = "lighter";
+      g2.lineWidth = 1.3;
+      for (let x = -10; x <= W3 + 10; x += 10) {
+        const X = wx3(x), sb = S2.seabed(X);
+        if (sb > 70) continue;
+        const y = dY(YS, sb), a = 0.09 * day * (1 - storm) * (1 - sb / 70);
+        g2.strokeStyle = "rgba(190,255,235," + a + ")";
+        g2.beginPath();
+        for (let k = 0; k < 5; k++) {
+          const yy = y - 6 + k * 5, ph2 = t * 0.9 + X * 0.5 + k * 1.7;
+          g2.moveTo(x, yy);
+          g2.quadraticCurveTo(x + 5 + Math.sin(ph2) * 3, yy + 2 + Math.cos(ph2 * 1.3) * 2, x + 10, yy + Math.sin(ph2 * 0.7) * 2);
+        }
+        g2.stroke();
+      }
+      g2.restore();
+    }
+    for (let b = 0; b < 3; b++) {
+      const y = YS + 220 + b * 520 + Math.sin(t * 0.08 + b * 2) * 40, hh2 = 260, gr22 = g2.createLinearGradient(0, y - hh2, 0, y + hh2);
+      gr22.addColorStop(0, "rgba(0,0,0,0)");
+      gr22.addColorStop(0.5, rgba(BIOWATER[reg.biome], 0.07 + day * 0.05));
+      gr22.addColorStop(1, "rgba(0,0,0,0)");
+      g2.fillStyle = gr22;
+      g2.fillRect(0, y - hh2, W3, hh2 * 2);
     }
   }
   function surface(S2, wash) {
@@ -19134,6 +19174,10 @@ void main(){
   dark.width = W2;
   dark.height = H;
   var dg2 = dark.getContext("2d");
+  var bloomC = document.createElement("canvas");
+  bloomC.width = 240;
+  bloomC.height = 135;
+  var bg2 = bloomC.getContext("2d");
   var pcam = document.createElement("canvas");
   pcam.width = 250;
   pcam.height = 160;
@@ -19154,6 +19198,8 @@ void main(){
   var P2 = newPlayer(-2);
   P2.use = null;
   for (const x of anims_default) if ((x.type || "attack") !== "attack" && x.keys && x.keys.length) model3d_default.registerAnim({ id: x.id, type: x.type, two: x.load ? x.load === "2" : !!x.two, contact: x.contact, loop: x.loop, len: x.len, end: x.end, keys: x.keys });
+  var zoom = 1;
+  var VW = 960;
   var camX = 20;
   var camV = 0;
   var camY = 0;
@@ -19246,6 +19292,7 @@ void main(){
   var SPR = {};
   var budget = 3;
   var NF = 8;
+  var SPRW = 16;
   function spriteFrame(f, kind, frame) {
     const key = f.sp.id + "|" + f.biome + "|" + f.rank.k + "|" + kind + frame;
     if (SPR[key]) return SPR[key];
@@ -19262,9 +19309,9 @@ void main(){
       budget--;
     }
     try {
-      const ws2 = Math.min(1, 9 / (f.sp.len * f.rank.size));
+      const ws2 = Math.min(1, SPRW / (f.sp.len * f.rank.size));
       c.pose(kind === "thrash" ? { t: frame / NF, swim: 1.3, thrash: 1, jaw: 0.5 } : { t: frame / NF, swim: 1, walk: 1, jaw: f.sp.monster ? 0.2 : 0 });
-      return SPR[key] = { c: renderFish(c, { scale: ws2 }) };
+      return SPR[key] = { c: renderFish(c, { scale: ws2 }), k: 1 / ws2 };
     } catch (e) {
       return SPR[key] = { c: null };
     }
@@ -19279,8 +19326,10 @@ void main(){
     if (o.flipY) g.scale(1, -1);
     g.globalAlpha = o.alpha == null ? 1 : o.alpha;
     if (spr && spr.c) {
-      g.scale(sc, sc);
+      g.scale(sc * spr.k, sc * spr.k);
+      g.imageSmoothingEnabled = zoom < 1 || spr.k > 1.01;
       g.drawImage(spr.c, -spr.c.width / 2, -spr.c.height / 2);
+      g.imageSmoothingEnabled = false;
     } else {
       const L = f.len * PXU2 * 0.5 * sc;
       g.fillStyle = "rgba(20,30,40,.5)";
@@ -19411,13 +19460,16 @@ void main(){
     }
     camV += ((tx2 - camX) * 3 - camV * 2.2) * dt;
     camX += camV * dt;
-    const fishing = R.st === "wait" || R.st === "casting" || R.st === "bite" || R.st === "fight", wantY = P2.mode === "swim" ? Math.max(0, 14 + 26 * Math.sqrt(Math.max(0, ty)) - 170) : fishing ? 20 + 26 * Math.sqrt(Math.max(0, ty)) : 0;
+    const mz = F.monster || F.carcass ? F.monster ? F.monster.sp : F.carcass.sp : null, zt2 = mz && R.st !== "ready" ? clamp3(640 / (mz.len * PXU2), 0.26, 1) : 1;
+    zoom += (zt2 - zoom) * Math.min(1, dt * 1.4);
+    VW = W2 / zoom;
+    const fishing = R.st === "wait" || R.st === "casting" || R.st === "bite" || R.st === "fight", wantY = P2.mode === "swim" ? Math.max(0, depthY(0, ty) - 170) : fishing ? depthY(0, ty) - 30 / zoom : 0;
     camY += (wantY - camY) * Math.min(1, dt * 2.4);
     const mon = F.monster;
     dread += ((mon ? 1 : (regionAt(B.x).biome === "abyss" ? 0.25 : 0) + (O.light() < 0.25 ? 0.1 : 0)) - dread) * Math.min(1, dt * 1.2);
   }
-  var sx2 = (x) => W2 * 0.5 + (x - camX) * PXU2;
-  var wx2 = (px) => camX + (px - W2 * 0.5) / PXU2;
+  var sx2 = (x) => VW * 0.5 + (x - camX) * PXU2;
+  var wx2 = (px) => camX + (px - VW * 0.5) / PXU2;
   function drawRope(x02, y02, x1, y1, sag, col, w) {
     g.strokeStyle = col;
     g.lineWidth = w || 1;
@@ -19467,12 +19519,16 @@ void main(){
   }
   function scene() {
     const L = O.light(), storm = Math.min(1, O.amp / 3), YS = Y02 + B.heave * PXU2 * 0.85, HZ = HOR + B.heave * PXU2 * 0.3;
-    return { g, W: W2, H, HZ, YS, camX, camY, PXU: PXU2, t: O.t, O, day: L, storm, tod: O.tod, sx: sx2, wx: wx2, depthY, reg: regionAt(camX), regionAt, seabed, fogA: O.fog, deep: clamp3(seabed(camX) / 600, 0, 1), sunPos: null };
+    return { g, W: VW, H, HZ, YS, camX, camY, PXU: PXU2, t: O.t, O, day: L, storm, tod: O.tod, sx: sx2, wx: wx2, depthY, reg: regionAt(camX), regionAt, seabed, fogA: O.fog, deep: clamp3(seabed(camX) / 600, 0, 1), sunPos: null };
   }
   function draw() {
     const S2 = scene(), { YS, HZ, day, storm } = S2, sh2 = shake > 0 ? (Math.random() - 0.5) * shake * 10 : 0, R = F.rod, info = model.info;
     g.save();
     g.translate(sh2, sh2 * 0.6);
+    g.save();
+    g.translate(W2 / 2, YS);
+    g.scale(zoom, zoom);
+    g.translate(-VW / 2, -YS);
     g.save();
     g.translate(0, -camY * 0.3);
     sky(S2);
@@ -19484,12 +19540,12 @@ void main(){
     const dY = (d) => depthY(YS, d);
     for (const f of F.life.crawl) {
       const x = sx2(f.x);
-      if (x < -60 || x > W2 + 60) continue;
+      if (x < -60 || x > VW + 60) continue;
       drawFish(f, x, dY(f.d) - 3, { alpha: fishFog(f.d, day), scale: 1 });
     }
     for (const f of F.life.fish) {
       const x = sx2(f.x);
-      if (x < -150 || x > W2 + 150) continue;
+      if (x < -150 || x > VW + 150) continue;
       const hh2 = f.st === "bite" ? Math.sin(O.t * 40) * 2 : 0;
       drawFish(f, x, dY(f.d) + hh2, { alpha: fishFog(f.d, day) * (f.st === "flee" ? 0.7 : 1), thrash: f.st === "bite" });
       if (f.sp.glow || f.biome === "abyss" && f.sp.rarity !== "common") {
@@ -19566,6 +19622,24 @@ void main(){
         g.fillRect(fxp - 300, fyp - 200, 600, 520);
       }
       drawFish(f, fxp, fyp + (mon && mon.intro > 0 ? (1 - a) * 90 : 0), { thrash: true, alpha: mon && mon.intro > 0 ? 0.25 + a * 0.75 : 1, scale: 1, rot: (f.dir < 0 ? -1 : 1) * Math.sin(R.dive) * 0.4 });
+      if (mon) {
+        const Lm2 = mon.sp.len * PXU2;
+        g.save();
+        g.strokeStyle = "rgba(190,225,235,.28)";
+        g.lineWidth = 1.2;
+        for (let k = 0; k < 34; k++) {
+          const h1 = hash(k * 3.1), h2 = hash(k * 7.7), by = fyp + Lm2 * 0.12 - (O.t * (30 + h1 * 60) + h2 * 600) % 620, bxp = fxp + (h1 - 0.5) * Lm2 * 0.9 + Math.sin(O.t * 2 + k) * 6;
+          g.beginPath();
+          g.arc(bxp, by, 1.5 + h2 * 4, 0, TAU3);
+          g.stroke();
+        }
+        g.restore();
+        const gl2 = g.createRadialGradient(fxp, fyp, Lm2 * 0.1, fxp, fyp, Lm2 * 0.75);
+        gl2.addColorStop(0, "rgba(0,0,0,0)");
+        gl2.addColorStop(1, "rgba(0,6,10,.35)");
+        g.fillStyle = gl2;
+        g.fillRect(fxp - Lm2, fyp - Lm2 * 0.8, Lm2 * 2, Lm2 * 1.6);
+      }
       if (mon) for (let k = 0; k < mon.stuck; k++) {
         g.strokeStyle = "#d8c8a0";
         g.lineWidth = 1;
@@ -19656,7 +19730,7 @@ void main(){
         g.fillRect(x + (i15 - 3) * 4 * (1 + k), y - Math.sin(k * 3 + i15) * 22 * s.t, 2, 3);
       }
     }
-    for (let m = Math.ceil(wx2(0) / 50) * 50; m < wx2(W2); m += 50) {
+    for (let m = Math.ceil(wx2(0) / 50) * 50; m < wx2(VW); m += 50) {
       if (m <= 0) continue;
       const y = YS - O.height(m) * PXU2, x = sx2(m);
       g.fillStyle = "#c84a2a";
@@ -19672,7 +19746,9 @@ void main(){
       for (let i15 = 0; i15 < 20; i15++) g.fillRect(bx0 + (Math.random() - 0.5) * info.len * PXU2, deckY - Math.random() * 40, 3, 3);
     }
     g.restore();
-    weather(S2, bx0);
+    g.restore();
+    const SS = Object.assign({}, S2, { W: W2 }), tf2 = (x, y) => ({ x: (x - VW / 2) * zoom + W2 / 2, y: (y - YS) * zoom + YS });
+    weather(SS, bx0);
     const cp2 = Math.cos(-pitch), sp2 = Math.sin(-pitch), St2 = B.stats;
     dg2.clearRect(0, 0, W2, H);
     dg2.globalCompositeOperation = "source-over";
@@ -19680,7 +19756,7 @@ void main(){
     dg2.fillRect(0, 0, W2, H);
     dg2.globalCompositeOperation = "destination-out";
     for (const l of info.lights) {
-      const lx2 = bx0 + l.z * PXU2 * cp2 - -l.y * PXU2 * sp2, ly = deckY - camY + l.z * PXU2 * sp2 + -l.y * PXU2 * cp2, r = St2.light * PXU2 * 0.6;
+      const q = tf2(bx0 + l.z * PXU2 * cp2 - -l.y * PXU2 * sp2, deckY - camY + l.z * PXU2 * sp2 + -l.y * PXU2 * cp2), lx2 = q.x, ly = q.y, r = St2.light * PXU2 * 0.6 * zoom;
       const gr2 = dg2.createRadialGradient(lx2, ly, 4, lx2, ly, r);
       gr2.addColorStop(0, "rgba(0,0,0,1)");
       gr2.addColorStop(1, "rgba(0,0,0,0)");
@@ -19688,7 +19764,7 @@ void main(){
       dg2.fillRect(lx2 - r, ly - r, r * 2, r * 2);
     }
     if (St2.beam && info.beam) {
-      const l = info.beam, lx2 = bx0 + l.z * PXU2 * cp2 + l.y * PXU2 * sp2, ly = deckY - camY + l.z * PXU2 * sp2 - l.y * PXU2 * cp2;
+      const l = info.beam, q = tf2(bx0 + l.z * PXU2 * cp2 + l.y * PXU2 * sp2, deckY - camY + l.z * PXU2 * sp2 - l.y * PXU2 * cp2), lx2 = q.x, ly = q.y;
       dg2.fillStyle = "rgba(0,0,0,.9)";
       dg2.beginPath();
       dg2.moveTo(lx2, ly);
@@ -19698,8 +19774,20 @@ void main(){
     }
     dg2.globalCompositeOperation = "source-over";
     g.drawImage(dark, 0, 0);
-    S2.deep = clamp3(S2.deep + camY / 500, 0, 1);
-    grade(S2, dread);
+    S2.deep = clamp3(S2.deep + camY / 900, 0, 1);
+    grade(SS, dread);
+    try {
+      bg2.filter = "brightness(.85) contrast(2.3) blur(2px)";
+      bg2.clearRect(0, 0, 240, 135);
+      bg2.drawImage(cv, 0, 0, 240, 135);
+      g.save();
+      g.globalCompositeOperation = "lighter";
+      g.globalAlpha = 0.45 + dread * 0.15;
+      g.imageSmoothingEnabled = true;
+      g.drawImage(bloomC, 0, 0, W2, H);
+      g.restore();
+    } catch (e) {
+    }
     g.restore();
     hud(S2);
   }

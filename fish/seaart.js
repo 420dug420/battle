@@ -1,7 +1,7 @@
 /* ============================================================
    SEA ART: the sky, the sea and what lives under it, drawn on a 2D canvas. No game logic.
    Everything takes a scene object S = { g, W, H, YS (surface row), HZ (horizon row), camX, camY, PXU, t, O (ocean), day, storm, tod, sx, wx, depthY, reg, seabed }.
-   Underwater rows use depthY(d) = YS + 14 + 26 * sqrt(d) so a few metres are legible and 400 m still fits.
+   Underwater rows use depthY(d) = YS + 14 + 34 * d^.72 so a few metres are legible and depth is felt.
    ============================================================ */
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -9,7 +9,7 @@ const pc = s => s[0] === '#' ? (s.length === 4 ? [1, 2, 3].map(i => parseInt(s[i
 export const mixc = (a, b, k) => { const A = pc(a), C = pc(b); k = clamp(k, 0, 1); return 'rgb(' + A.map((v, i) => Math.round(v + (C[i] - v) * k)).join(',') + ')'; };
 export const rgba = (c, a) => { const v = pc(c); return 'rgba(' + v.join(',') + ',' + a + ')'; };
 export const BIOWATER = { harbour: '#2f5a58', shallows: '#2a7a7c', kelp: '#27603f', open: '#1d4a78', wreck: '#2e4a46', abyss: '#0b1a2e' };
-export const depthY = (YS, d) => YS + 14 + 26 * Math.sqrt(Math.max(0, d));
+export const depthY = (YS, d) => YS + 14 + 34 * Math.pow(Math.max(0, d), .72);        // 10 m is 180 px, 100 m is 940 px, so depth is felt
 
 /* ---------- sky ---------- */
 export function sky(S) {
@@ -60,17 +60,22 @@ export function horizon(S) {
 export function underwater(S, boatX) {
   const { g, W, H, YS, camX, camY, t, day, storm, O, depthY: dY, wx } = S, bottom = H + camY + 40;
   const reg = S.reg, surf = mixc('#0b1418', BIOWATER[reg.biome], day * .9 + .1), deep = mixc('#010204', BIOWATER[reg.biome], .08 + day * .06);
-  const gr = g.createLinearGradient(0, YS - 20, 0, dY(YS, 450)); gr.addColorStop(0, surf); gr.addColorStop(.14, mixc(surf, deep, .45)); gr.addColorStop(.4, mixc(surf, deep, .8)); gr.addColorStop(1, deep);
+  const gr = g.createLinearGradient(0, YS - 20, 0, dY(YS, 500)); gr.addColorStop(0, surf); gr.addColorStop(.05, mixc(surf, deep, .3)); gr.addColorStop(.14, mixc(surf, deep, .66)); gr.addColorStop(.3, mixc(surf, deep, .92)); gr.addColorStop(1, deep);
   g.fillStyle = gr; g.beginPath(); for (let x = 0; x <= W; x += 4) { const y = YS - O.height(wx(x)) * S.PXU; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.lineTo(W, bottom); g.lineTo(0, bottom); g.fill();
+  /* far ridges: two dim layers that slide slower than the seabed, so the water has depth */
+  for (const [p, hmax, mixk] of [[.5, 210, .55], [.75, 120, .38]]) {
+    const wd = mixc(deep, BIOWATER[reg.biome], .1 + day * .1), col = mixc(wd, '#000000', mixk); g.fillStyle = col; g.beginPath(); g.moveTo(0, bottom);
+    for (let x = 0; x <= W + 8; x += 8) { const X = camX + (x - W * .5) / (S.PXU * p), sb = S.seabed(X * p + camX * (1 - p)), n = Math.sin(X * .031) * .5 + Math.sin(X * .0077 + 2) * .8 + Math.sin(X * .11) * .15 + .9; g.lineTo(x, dY(YS, sb) - hmax * clamp(n * .55, .05, 1) * (1 - (S.seabed(camX) > 600 ? .4 : 0)) - 24); }
+    g.lineTo(W + 8, bottom); g.fill(); }
   /* region tint, seabed */
-  const sbs = []; for (let x = 0; x <= W + 4; x += 4) { const X = wx(x), r = S.regionAt(X), sb = S.seabed(X); sbs.push(dY(YS, sb)); g.fillStyle = rgba(BIOWATER[r.biome], .16 + day * .14); g.fillRect(x, YS - O.height(X) * S.PXU, 4, bottom - YS); }
-  for (let x = 0, i = 0; x <= W; x += 4, i++) { const X = wx(x), r = S.regionAt(X), y = sbs[i], depthFade = clamp(1 - S.seabed(X) / 120, .15, 1) * day;
+  const sbs = []; for (let x = 0; x <= W + 4; x += 4) { const X = wx(x), r = S.regionAt(X), sb = S.seabed(X); sbs.push(dY(YS, sb)); g.fillStyle = rgba(BIOWATER[r.biome], .1 + day * .08); g.fillRect(x, YS - O.height(X) * S.PXU, 4, Math.min(bottom - YS, 700)); }
+  for (let x = 0, i = 0; x <= W; x += 4, i++) { const X = wx(x), r = S.regionAt(X), y = sbs[i], depthFade = clamp(1 - S.seabed(X) / 320, .12, 1) * day;
     const sand = r.biome === 'abyss' ? '#0a0c10' : r.biome === 'wreck' ? '#2a2a28' : mixc('#140e08', r.biome === 'kelp' ? '#5a4a30' : '#9a8a60', depthFade * .8 + .12);
     g.fillStyle = sand; g.fillRect(x, y, 4, bottom - y); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(x, y, 4, 2); g.fillStyle = rgba(BIOWATER[r.biome], .25); g.fillRect(x, y - 3, 4, 3);
     if (hash(Math.floor(X * .5) + 1) < .12) { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(x, y + 2 + hash(i) * 14, 3, 2); } }
   /* seabed things, by world cell */
   for (let c = Math.floor(wx(-40) / 3); c < wx(W + 40) / 3; c++) {
-    const X = c * 3 + hash(c) * 2, r = S.regionAt(X), h1 = hash(c * 7.3), sb = S.seabed(X), y = dY(YS, sb), x = S.sx(X); if (x < -80 || x > W + 80) continue; const lt = clamp(day * (1 - sb / 160), .12, 1);
+    const X = c * 3 + hash(c) * 2, r = S.regionAt(X), h1 = hash(c * 7.3), sb = S.seabed(X), y = dY(YS, sb), x = S.sx(X); if (x < -80 || x > W + 80) continue; const lt = clamp(day * (1 - sb / 420), .1, 1);
     if (r.biome === 'kelp' && h1 < .5) { const hh = 40 + hash(c + 4) * 60 + S.PXU * .0; g.strokeStyle = mixc('#06100a', '#3f7a2e', lt); g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); for (let k = 1; k <= 9; k++) g.lineTo(x + Math.sin(t * .9 + c + k * .5) * (2 + k * 1.5) + O.amp * 3 * Math.sin(t * 1.3 + k), y - k * hh / 9); g.stroke(); g.fillStyle = mixc('#0a1a0a', '#5a9a3a', lt); for (let k = 2; k < 9; k += 2) { const kx = x + Math.sin(t * .9 + c + k * .5) * (2 + k * 1.5), ky = y - k * hh / 9; g.beginPath(); g.ellipse(kx + 4, ky, 5, 2, .4, 0, TAU); g.fill(); } }
     else if (r.biome === 'shallows' && h1 < .45) { const col = ['#d8506a', '#e89a3a', '#8a5ad0', '#3ac0a0'][Math.floor(hash(c + 8) * 4)]; g.fillStyle = mixc('#0a0a08', col, lt); for (let k = 0; k < 4; k++) { const a = -1.2 + k * .8; g.fillRect(x + Math.cos(a) * 6 - 1, y - 2 - Math.sin(Math.abs(a)) * 10 - hash(c + k) * 6, 3, 10 + hash(c + k) * 6); } g.beginPath(); g.ellipse(x, y, 8, 3, 0, 0, TAU); g.fill(); }
     else if (r.biome === 'abyss') { if (h1 < .1) { g.fillStyle = '#05060a'; g.beginPath(); g.moveTo(x - 10, y); g.lineTo(x - 4, y - 18); g.lineTo(x + 4, y - 18); g.lineTo(x + 10, y); g.fill(); const gl = .5 + .5 * Math.sin(t * 2 + c); const rg = g.createRadialGradient(x, y - 22, 2, x, y - 22, 40); rg.addColorStop(0, 'rgba(255,120,60,' + .35 * gl + ')'); rg.addColorStop(1, 'rgba(255,120,60,0)'); g.fillStyle = rg; g.fillRect(x - 40, y - 62, 80, 80); }
@@ -85,6 +90,11 @@ export function underwater(S, boatX) {
   /* light shafts, caustics, marine snow, bubbles */
   if (day > .15 && storm < .8) { g.save(); g.globalCompositeOperation = 'lighter'; for (let i = 0; i < 9; i++) { const x = ((i * 137 + t * 6 + camX * 2) % (W + 200)) - 100, w = 18 + hash(i) * 30, a = .045 * day * (1 - storm); const lg = g.createLinearGradient(x, YS, x - 90, YS + 340); lg.addColorStop(0, 'rgba(180,230,230,' + a + ')'); lg.addColorStop(1, 'rgba(180,230,230,0)'); g.fillStyle = lg; g.beginPath(); g.moveTo(x, YS - 10); g.lineTo(x + w, YS - 10); g.lineTo(x + w - 120, YS + 340); g.lineTo(x - 90, YS + 340); g.fill(); } g.restore(); }
   for (let i = 0; i < 70; i++) { const px = (hash(i) * W * 1.6 + t * (3 + hash(i + 2) * 8) - camX * S.PXU * (.3 + hash(i + 5) * .5)) % (W + 40), py = YS + 30 + (hash(i + 9) * (bottom - YS) * .9 + Math.sin(t * .5 + i) * 6 + t * 2 * hash(i + 4)) % (bottom - YS - 40); const px2 = ((px % (W + 40)) + W + 40) % (W + 40) - 20; const dd = (py - YS) / 220; g.fillStyle = 'rgba(200,220,220,' + (.16 * (1 - clamp(dd, 0, .8))) + ')'; g.fillRect(px2 | 0, py | 0, 1, 1); }
+  /* caustics on the shallow seabed, and slow fog bands through the water column */
+  if (day > .2 && storm < .85) { g.save(); g.globalCompositeOperation = 'lighter'; g.lineWidth = 1.3;
+    for (let x = -10; x <= W + 10; x += 10) { const X = wx(x), sb = S.seabed(X); if (sb > 70) continue; const y = dY(YS, sb), a = .09 * day * (1 - storm) * (1 - sb / 70); g.strokeStyle = 'rgba(190,255,235,' + a + ')'; g.beginPath(); for (let k = 0; k < 5; k++) { const yy = y - 6 + k * 5, ph = t * .9 + X * .5 + k * 1.7; g.moveTo(x, yy); g.quadraticCurveTo(x + 5 + Math.sin(ph) * 3, yy + 2 + Math.cos(ph * 1.3) * 2, x + 10, yy + Math.sin(ph * .7) * 2); } g.stroke(); }
+    g.restore(); }
+  for (let b = 0; b < 3; b++) { const y = YS + 220 + b * 520 + Math.sin(t * .08 + b * 2) * 40, hh = 260, gr2 = g.createLinearGradient(0, y - hh, 0, y + hh); gr2.addColorStop(0, 'rgba(0,0,0,0)'); gr2.addColorStop(.5, rgba(BIOWATER[reg.biome], .07 + day * .05)); gr2.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr2; g.fillRect(0, y - hh, W, hh * 2); }
 }
 
 /* ---------- the front of the water (over the boat's lower hull): tint, surface lines, glitter, foam ---------- */

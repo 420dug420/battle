@@ -42,7 +42,7 @@ let fails = 0; const assert = (c, m) => { if (!c) { fails++; console.log('FAIL',
   console.log('PASS player: walk, jump, crates, ladder, roof, overboard, board'); }
 
 /* ---------- fishing: the sea's life, pots, the rod, the monster ---------- */
-{ const O = new Ocean(7), ba = newBoat(); ba.harpoon = 2; const B = new Boat(ba); B.place(700); const F = new Fishing(O, B, 5); F.equip(); const ctx = { tip: { x: 700, h: 2.5 }, face: 1 };
+{ const O = new Ocean(7), ba = newBoat(); ba.harpoon = 2; const B = new Boat(ba); B.place(100); const F = new Fishing(O, B, 5); F.equip(); const ctx = { tip: { x: 100, h: 2.5 }, face: 1 };
   assert(F.gold === 600 && F.rod.st === 'ready', 'start gold, rod ready after equip');
   const wc = Object.keys(BAITS).length; assert(wc >= 6 && BAITS.worm && BAITS.chum && BAITS.live, 'baits table');
   assert(appeal(BAITS.worm, FISH.mullet || Object.values(FISH)[0]) >= 0, 'appeal is a number');
@@ -52,7 +52,7 @@ let fails = 0; const assert = (c, m) => { if (!c) { fails++; console.log('FAIL',
   let fought = false, outcomes = 0;
   for (let i = 0; i < 60 * 900 && outcomes < 2; i++) { const R = F.rod, inp = {}; if (R.st === 'ready') inp.charge = true; if (R.st === 'charging') inp.charge = R.chargeT < .7; if (R.st === 'bite') inp.hook = true; if (R.st === 'fight') { fought = true; bot(R, inp); } const was = R.st; F.step(1 / 60, ctx, inp); if (was === 'fight' && F.rod.st !== 'fight') outcomes++; }
   assert(fought, 'a bite turned into a fight'); assert(F.stats.caught >= 1 || F.msgs.some(m => /SNAPS|slipped/.test(m.text)), 'the fight ends in a catch or a lost fish');
-  const g0 = F.gold; if (F.hold.length) { B.place(10); B.vx = 0; assert(F.sell() >= 0 && F.gold >= g0, 'selling at the quay pays'); B.place(700); }
+  const g0 = F.gold; if (F.hold.length) { B.place(10); B.vx = 0; assert(F.sell() >= 0 && F.gold >= g0, 'selling at the quay pays'); B.place(100); }
   /* monster: force one on a hooked fish, harpoon and reel it dead, tow the carcass to the quay */
   for (let i = 0; i < 60 * 900 && F.rod.st !== 'fight'; i++) { const R = F.rod, inp = {}; if (R.st === 'ready') inp.charge = true; if (R.st === 'charging') inp.charge = R.chargeT < .7; if (R.st === 'bite') inp.hook = true; F.step(1 / 60, ctx, inp); }
   assert(F.rod.st === 'fight' && F.forceMonster('ironmaw') && F.monster && F.monster.hp > 400, 'a monster takes the hooked fish');

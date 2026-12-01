@@ -11,12 +11,13 @@ const { mixc, rgba, hash, BIOWATER } = art;
 const W = 960, H = 540, Y0 = 300, HOR = 232, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const cv = document.getElementById('stage'), g = cv.getContext('2d'); cv.width = W; cv.height = H; g.imageSmoothingEnabled = false;
 const dark = document.createElement('canvas'); dark.width = W; dark.height = H; const dg = dark.getContext('2d');
+const bloomC = document.createElement('canvas'); bloomC.width = 240; bloomC.height = 135; const bg2 = bloomC.getContext('2d');
 const pcam = document.createElement('canvas'); pcam.width = 250; pcam.height = 160; const pg = pcam.getContext('2d');
 const build = newBoat(), O = new Ocean(7), B = new Boat(build), F = new Fishing(O, B, 4242);
 let model = null, pic = null, picF = null, speed = 1, keys = {}, pressed = {}, free = false, camOn = true, camIdx = 0;
 const P = newPlayer(-2); P.use = null;
 for (const x of BUILTIN_ANIMS) if ((x.type || 'attack') !== 'attack' && x.keys && x.keys.length) M3.registerAnim({ id: x.id, type: x.type, two: x.load ? x.load === '2' : !!x.two, contact: x.contact, loop: x.loop, len: x.len, end: x.end, keys: x.keys });   // animations made in the Animator replace the built-in poses
-let camX = 20, camV = 0, camY = 0, shake = 0, lastHp = 0, dread = 0, flashMsg = null, tension = 0;
+let zoom = 1, VW = 960, camX = 20, camV = 0, camY = 0, shake = 0, lastHp = 0, dread = 0, flashMsg = null, tension = 0;
 const wake = [], smoke = [], splashes = [], bubbles = [];
 function refit() { if (model) model.dispose(); model = buildBoat(build); pic = renderBoat(model, { layer: 'back' }); picF = renderBoat(model, { layer: 'front' }); B.refit(build);
   P.z = clamp(P.z, model.info.walk.z0, model.info.walk.z1); panel(); }
@@ -47,15 +48,16 @@ function playerFigure(pp) {
 
 /* ---------- fish sprites: rendered on demand, a few a frame, cached ---------- */
 const CRE = {}, SPR = {}; let budget = 3; const NF = 8;
+const SPRW = 16;                                                   // metres of body a sprite is rendered at; bigger beasts are drawn scaled up from that
 function spriteFrame(f, kind, frame) {
   const key = f.sp.id + '|' + f.biome + '|' + f.rank.k + '|' + kind + frame; if (SPR[key]) return SPR[key]; if (budget <= 0) return null; budget--;
   const ck = f.sp.id + '|' + f.biome + '|' + f.rank.k; let c = CRE[ck]; if (!c) { try { c = CRE[ck] = makeCreature(f.sp.id, { biome: f.biome, rank: f.rank.k }); } catch (e) { return SPR[key] = { c: null }; } budget--; }
-  try { const ws = Math.min(1, 9 / (f.sp.len * f.rank.size)); c.pose(kind === 'thrash' ? { t: frame / NF, swim: 1.3, thrash: 1, jaw: .5 } : { t: frame / NF, swim: 1, walk: 1, jaw: f.sp.monster ? .2 : 0 }); return SPR[key] = { c: renderFish(c, { scale: ws }) }; } catch (e) { return SPR[key] = { c: null }; }
+  try { const ws = Math.min(1, SPRW / (f.sp.len * f.rank.size)); c.pose(kind === 'thrash' ? { t: frame / NF, swim: 1.3, thrash: 1, jaw: .5 } : { t: frame / NF, swim: 1, walk: 1, jaw: f.sp.monster ? .2 : 0 }); return SPR[key] = { c: renderFish(c, { scale: ws }), k: 1 / ws }; } catch (e) { return SPR[key] = { c: null }; }
 }
 function drawFish(f, x, y, o) {
   o = o || {}; const fr = Math.floor(((f.ph * (f.crit ? .8 : 1.1 * (f.sp.speed || 1))) % 1 + 1) % 1 * NF), spr = spriteFrame(f, o.thrash ? 'thrash' : 'swim', fr), sc = o.scale || 1;
   g.save(); g.translate(Math.round(x), Math.round(y)); if (o.rot) g.rotate(o.rot); if ((f.dir || 1) < 0) g.scale(-1, 1); if (o.flipY) g.scale(1, -1); g.globalAlpha = o.alpha == null ? 1 : o.alpha;
-  if (spr && spr.c) { g.scale(sc, sc); g.drawImage(spr.c, -spr.c.width / 2, -spr.c.height / 2); } else { const L = f.len * PXU * .5 * sc; g.fillStyle = 'rgba(20,30,40,.5)'; g.beginPath(); g.ellipse(0, 0, Math.max(3, L), Math.max(2, L * .3), 0, 0, TAU); g.fill(); }
+  if (spr && spr.c) { g.scale(sc * spr.k, sc * spr.k); g.imageSmoothingEnabled = zoom < 1 || spr.k > 1.01; g.drawImage(spr.c, -spr.c.width / 2, -spr.c.height / 2); g.imageSmoothingEnabled = false; } else { const L = f.len * PXU * .5 * sc; g.fillStyle = 'rgba(20,30,40,.5)'; g.beginPath(); g.ellipse(0, 0, Math.max(3, L), Math.max(2, L * .3), 0, 0, TAU); g.fill(); }
   g.restore();
 }
 const fishFog = (d, day) => clamp(Math.exp(-d / (30 + day * 70)) + .1, .1, 1);
@@ -122,12 +124,13 @@ function update(dt) {
   if (P.mode === 'swim') tx = P.wx;
   else if (R.st === 'wait' || R.st === 'casting' || R.st === 'bite') { tx = R.lure.x * .8 + B.x * .2; ty = R.lure.d; }
   else if (R.st === 'fight' && R.fish) { const k = clamp(R.D / 12, 0, 1); tx = R.fish.x * k + (B.x + P.z * Math.cos(B.pitch)) * (1 - k); ty = R.fish.d * k; }   // far away the fish is the picture, alongside both are in frame
-  camV += ((tx - camX) * 3 - camV * 2.2) * dt; camX += camV * dt; const fishing = R.st === 'wait' || R.st === 'casting' || R.st === 'bite' || R.st === 'fight', wantY = P.mode === 'swim' ? Math.max(0, 14 + 26 * Math.sqrt(Math.max(0, ty)) - 170) : fishing ? 20 + 26 * Math.sqrt(Math.max(0, ty)) : 0; camY += (wantY - camY) * Math.min(1, dt * 2.4);
+  camV += ((tx - camX) * 3 - camV * 2.2) * dt; camX += camV * dt; const mz = F.monster || F.carcass ? (F.monster ? F.monster.sp : F.carcass.sp) : null, zt = mz && R.st !== 'ready' ? clamp(640 / (mz.len * PXU), .26, 1) : 1; zoom += (zt - zoom) * Math.min(1, dt * 1.4); VW = W / zoom;
+  const fishing = R.st === 'wait' || R.st === 'casting' || R.st === 'bite' || R.st === 'fight', wantY = P.mode === 'swim' ? Math.max(0, art.depthY(0, ty) - 170) : fishing ? art.depthY(0, ty) - 30 / zoom : 0; camY += (wantY - camY) * Math.min(1, dt * 2.4);
   const mon = F.monster; dread += ((mon ? 1 : (regionAt(B.x).biome === 'abyss' ? .25 : 0) + (O.light() < .25 ? .1 : 0)) - dread) * Math.min(1, dt * 1.2);
 }
 
 /* ---------- draw ---------- */
-const sx = x => W * .5 + (x - camX) * PXU, wx = px => camX + (px - W * .5) / PXU;
+const sx = x => VW * .5 + (x - camX) * PXU, wx = px => camX + (px - VW * .5) / PXU;      // VW is the view width in world drawing: wider than the screen while zoomed out
 function drawRope(x0, y0, x1, y1, sag, col, w) { g.strokeStyle = col; g.lineWidth = w || 1; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + sag, x1, y1); g.stroke(); }
 function drawPotShape(x, y, s, items) { g.save(); g.translate(x, y); g.scale(s, s);
   g.fillStyle = 'rgba(20,28,30,.7)'; g.fillRect(-20, -22, 40, 22); g.strokeStyle = '#98a4a0'; g.lineWidth = 1; g.beginPath(); for (let i = -20; i <= 20; i += 5) { g.moveTo(i, -22); g.lineTo(i, 0); } for (let j = -22; j <= 0; j += 5) { g.moveTo(-20, j); g.lineTo(20, j); } g.stroke();
@@ -135,18 +138,19 @@ function drawPotShape(x, y, s, items) { g.save(); g.translate(x, y); g.scale(s, 
   if (items) { let k = 0; for (const it of items) { g.fillStyle = it.crit ? '#c8603a' : '#9ab0b8'; g.beginPath(); g.ellipse(-14 + (k % 4) * 9, -6 - Math.floor(k / 4) * 8, 4, 2.5, 0, 0, TAU); g.fill(); k++; } } g.restore(); }
 function scene() {
   const L = O.light(), storm = Math.min(1, O.amp / 3), YS = Y0 + B.heave * PXU * .85, HZ = HOR + B.heave * PXU * .3;
-  return { g, W, H, HZ, YS, camX, camY, PXU, t: O.t, O, day: L, storm, tod: O.tod, sx, wx, depthY: art.depthY, reg: regionAt(camX), regionAt, seabed, fogA: O.fog, deep: clamp(seabed(camX) / 600, 0, 1), sunPos: null };
+  return { g, W: VW, H, HZ, YS, camX, camY, PXU, t: O.t, O, day: L, storm, tod: O.tod, sx, wx, depthY: art.depthY, reg: regionAt(camX), regionAt, seabed, fogA: O.fog, deep: clamp(seabed(camX) / 600, 0, 1), sunPos: null };
 }
 function draw() {
   const S = scene(), { YS, HZ, day, storm } = S, sh = shake > 0 ? (Math.random() - .5) * shake * 10 : 0, R = F.rod, info = model.info;
   g.save(); g.translate(sh, sh * .6);
+  g.save(); g.translate(W / 2, YS); g.scale(zoom, zoom); g.translate(-VW / 2, -YS);                       // zoom out for the big ones
   g.save(); g.translate(0, -camY * .3); art.sky(S); art.horizon(S); g.restore();
   g.save(); g.translate(0, -camY);
   art.underwater(S, B.x);
   const dY = d => art.depthY(YS, d);
   /* creatures: crawlers first, then fish; the deeper, the darker */
-  for (const f of F.life.crawl) { const x = sx(f.x); if (x < -60 || x > W + 60) continue; drawFish(f, x, dY(f.d) - 3, { alpha: fishFog(f.d, day), scale: 1 }); }
-  for (const f of F.life.fish) { const x = sx(f.x); if (x < -150 || x > W + 150) continue; const hh = f.st === 'bite' ? Math.sin(O.t * 40) * 2 : 0; drawFish(f, x, dY(f.d) + hh, { alpha: fishFog(f.d, day) * (f.st === 'flee' ? .7 : 1), thrash: f.st === 'bite' });
+  for (const f of F.life.crawl) { const x = sx(f.x); if (x < -60 || x > VW + 60) continue; drawFish(f, x, dY(f.d) - 3, { alpha: fishFog(f.d, day), scale: 1 }); }
+  for (const f of F.life.fish) { const x = sx(f.x); if (x < -150 || x > VW + 150) continue; const hh = f.st === 'bite' ? Math.sin(O.t * 40) * 2 : 0; drawFish(f, x, dY(f.d) + hh, { alpha: fishFog(f.d, day) * (f.st === 'flee' ? .7 : 1), thrash: f.st === 'bite' });
     if (f.sp.glow || (f.biome === 'abyss' && f.sp.rarity !== 'common')) { const gr = g.createRadialGradient(x, dY(f.d), 1, x, dY(f.d), 22 + f.len * 12); gr.addColorStop(0, 'rgba(120,255,230,.22)'); gr.addColorStop(1, 'rgba(120,255,230,0)'); g.fillStyle = gr; g.fillRect(x - 60, dY(f.d) - 60, 120, 120); } }
   /* pots and buoys */
   for (const p of F.pots) { const x = sx(p.x), sy = YS - O.height(p.x) * PXU, py = dY(p.d); drawRope(x, sy, x, py - 22, 4, 'rgba(210,190,140,.6)', 1); drawPotShape(x, py, 1, p.items);
@@ -163,6 +167,8 @@ function draw() {
     if (tipS) { const slack = (1 - R.T) * 30, col = R.T > .85 ? '#ff5a4a' : R.T > .7 ? '#ffc04a' : '#e8f0f4'; g.strokeStyle = col; g.lineWidth = 1 + R.T; g.beginPath(); const surf = YS - O.height(f.x) * PXU; g.moveTo(tipS.x, tipS.y); g.quadraticCurveTo((tipS.x + fxp) / 2, (tipS.y + fyp) / 2 + slack, fxp, fyp); g.stroke(); }
     if (mon && mon.intro > 0) { a = clamp(1 - mon.intro / 2.6, 0, 1); const gr = g.createRadialGradient(fxp, fyp + 80, 10, fxp, fyp + 80, 260); gr.addColorStop(0, 'rgba(0,0,0,' + (.7 * (1 - a)) + ')'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(fxp - 300, fyp - 200, 600, 520); }
     drawFish(f, fxp, fyp + (mon && mon.intro > 0 ? (1 - a) * 90 : 0), { thrash: true, alpha: mon && mon.intro > 0 ? .25 + a * .75 : 1, scale: 1, rot: (f.dir < 0 ? -1 : 1) * Math.sin(R.dive) * .4 });
+    if (mon) { const Lm = mon.sp.len * PXU; g.save(); g.strokeStyle = 'rgba(190,225,235,.28)'; g.lineWidth = 1.2; for (let k = 0; k < 34; k++) { const h1 = art.hash(k * 3.1), h2 = art.hash(k * 7.7), by = fyp + Lm * .12 - ((O.t * (30 + h1 * 60) + h2 * 600) % 620), bxp = fxp + (h1 - .5) * Lm * .9 + Math.sin(O.t * 2 + k) * 6; g.beginPath(); g.arc(bxp, by, 1.5 + h2 * 4, 0, TAU); g.stroke(); } g.restore();
+      const gl = g.createRadialGradient(fxp, fyp, Lm * .1, fxp, fyp, Lm * .75); gl.addColorStop(0, 'rgba(0,0,0,0)'); gl.addColorStop(1, 'rgba(0,6,10,.35)'); g.fillStyle = gl; g.fillRect(fxp - Lm, fyp - Lm * .8, Lm * 2, Lm * 1.6); }
     if (mon) for (let k = 0; k < mon.stuck; k++) { g.strokeStyle = '#d8c8a0'; g.lineWidth = 1; g.beginPath(); g.moveTo(fxp + f.dir * (10 + k * 24), fyp - 14 + k * 8); g.lineTo(bx0 + info.len * PXU * .4, deckY - 60); g.stroke(); g.fillStyle = '#c8c8c0'; g.fillRect(fxp + f.dir * (10 + k * 24) - 2, fyp - 18 + k * 8, 5, 8); } }
   if (R.st === 'alongside' && R.fish) drawFish(R.fish, sx(R.fish.x), dY(R.fish.d), { thrash: true, scale: 1 });
   for (const h of F.harp) { const k = clamp(h.t / h.T, 0, 1), x0 = sx(h.x), y0 = YS - h.h * PXU, x1 = sx(h.tx), y1 = dY(h.td), x = x0 + (x1 - x0) * k, y = y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * 50; if (h.done) continue;
@@ -181,17 +187,20 @@ function draw() {
   for (const p of wake) { const y = YS - O.height(p.x) * PXU; g.fillStyle = 'rgba(235,245,248,' + p.a + ')'; g.fillRect(sx(p.x) - p.r / 2, y - 2 - p.h, p.r, 3); }
   art.surface(S);
   for (const s of splashes) { const x = sx(s.x), y = YS - O.height(s.x) * PXU, k = 1 - s.t; g.strokeStyle = 'rgba(235,245,248,' + s.t * .8 + ')'; g.lineWidth = 1.5; g.beginPath(); g.ellipse(x, y, 4 + k * 26, 1.5 + k * 5, 0, 0, TAU); g.stroke(); if (s.big || s.t > .5) for (let i = 0; i < 7; i++) { g.fillStyle = 'rgba(235,245,248,' + s.t + ')'; g.fillRect(x + (i - 3) * 4 * (1 + k), y - Math.sin(k * 3 + i) * 22 * s.t, 2, 3); } }
-  for (let m = Math.ceil(wx(0) / 50) * 50; m < wx(W); m += 50) { if (m <= 0) continue; const y = YS - O.height(m) * PXU, x = sx(m); g.fillStyle = '#c84a2a'; g.fillRect(x - 5, y - 18, 10, 18); g.fillStyle = '#e8e0d0'; g.fillRect(x - 5, y - 12, 10, 4); g.fillStyle = 'rgba(232,228,208,.8)'; g.font = '10px Pixelify Sans, monospace'; g.fillText(m + ' m', x - 12, y - 24); }
+  for (let m = Math.ceil(wx(0) / 50) * 50; m < wx(VW); m += 50) { if (m <= 0) continue; const y = YS - O.height(m) * PXU, x = sx(m); g.fillStyle = '#c84a2a'; g.fillRect(x - 5, y - 18, 10, 18); g.fillStyle = '#e8e0d0'; g.fillRect(x - 5, y - 12, 10, 4); g.fillStyle = 'rgba(232,228,208,.8)'; g.font = '10px Pixelify Sans, monospace'; g.fillText(m + ' m', x - 12, y - 24); }
   if (B.wash > 0) { g.fillStyle = 'rgba(230,240,245,' + Math.min(.8, B.wash) + ')'; for (let i = 0; i < 20; i++) g.fillRect(bx0 + (Math.random() - .5) * info.len * PXU, deckY - Math.random() * 40, 3, 3); }
   g.restore();                       // end of world translate
-  art.weather(S, bx0);
+  g.restore();                       // end of zoom
+  const SS = Object.assign({}, S, { W }), tf = (x, y) => ({ x: (x - VW / 2) * zoom + W / 2, y: (y - YS) * zoom + YS });
+  art.weather(SS, bx0);
   /* the dark, and the boat's lights cutting it */
   const cp = Math.cos(-pitch), sp2 = Math.sin(-pitch), St = B.stats;
   dg.clearRect(0, 0, W, H); dg.globalCompositeOperation = 'source-over'; dg.fillStyle = 'rgba(2,4,10,' + Math.max(0, .92 - day) + ')'; dg.fillRect(0, 0, W, H); dg.globalCompositeOperation = 'destination-out';
-  for (const l of info.lights) { const lx = bx0 + (l.z * PXU) * cp - (-l.y * PXU) * sp2, ly = deckY - camY + (l.z * PXU) * sp2 + (-l.y * PXU) * cp, r = St.light * PXU * .6; const gr = dg.createRadialGradient(lx, ly, 4, lx, ly, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = gr; dg.fillRect(lx - r, ly - r, r * 2, r * 2); }
-  if (St.beam && info.beam) { const l = info.beam, lx = bx0 + l.z * PXU * cp + l.y * PXU * sp2, ly = deckY - camY + l.z * PXU * sp2 - l.y * PXU * cp; dg.fillStyle = 'rgba(0,0,0,.9)'; dg.beginPath(); dg.moveTo(lx, ly); dg.lineTo(lx + 600, ly + 40 + Math.sin(O.t) * 30); dg.lineTo(lx + 600, ly + 170 + Math.sin(O.t) * 30); dg.fill(); }
+  for (const l of info.lights) { const q = tf(bx0 + (l.z * PXU) * cp - (-l.y * PXU) * sp2, deckY - camY + (l.z * PXU) * sp2 + (-l.y * PXU) * cp), lx = q.x, ly = q.y, r = St.light * PXU * .6 * zoom; const gr = dg.createRadialGradient(lx, ly, 4, lx, ly, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); dg.fillStyle = gr; dg.fillRect(lx - r, ly - r, r * 2, r * 2); }
+  if (St.beam && info.beam) { const l = info.beam, q = tf(bx0 + l.z * PXU * cp + l.y * PXU * sp2, deckY - camY + l.z * PXU * sp2 - l.y * PXU * cp), lx = q.x, ly = q.y; dg.fillStyle = 'rgba(0,0,0,.9)'; dg.beginPath(); dg.moveTo(lx, ly); dg.lineTo(lx + 600, ly + 40 + Math.sin(O.t) * 30); dg.lineTo(lx + 600, ly + 170 + Math.sin(O.t) * 30); dg.fill(); }
   dg.globalCompositeOperation = 'source-over'; g.drawImage(dark, 0, 0);
-  S.deep = clamp(S.deep + camY / 500, 0, 1); art.grade(S, dread);
+  S.deep = clamp(S.deep + camY / 900, 0, 1); art.grade(SS, dread);
+  try { bg2.filter = 'brightness(.85) contrast(2.3) blur(2px)'; bg2.clearRect(0, 0, 240, 135); bg2.drawImage(cv, 0, 0, 240, 135); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = .45 + dread * .15; g.imageSmoothingEnabled = true; g.drawImage(bloomC, 0, 0, W, H); g.restore(); } catch (e) { }   // bloom: bright things glow (skipped where canvas filters are missing)
   g.restore();
   hud(S);
 }

@@ -18,7 +18,7 @@ export const rankOf = k => RANK_TABLE.find(r => r.k === k) || RANK_TABLE[2];
 const RARITY_W = { common: 10, uncommon: 4, rare: 1.2, legend: .3, monster: 0 };
 const bio = b => b === 'harbour' ? 'shallows' : b;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const DEPTH = { shallows: [1, 15], kelp: [4, 40], open: [8, 90], abyss: [60, 400], wreck: [15, 150] };      // where fish are met while fishing (the species table's own depths are for realism; these are for play)
+const DEPTH = { shallows: [1, 30], kelp: [5, 90], open: [12, 260], abyss: [90, 900], wreck: [25, 420] };      // where fish are met while fishing (the species table's own depths are for realism; these are for play)
 
 /* ---------- bait ---------- */
 export const BAITS = {
@@ -37,7 +37,7 @@ const pickWeighted = (rng, list, wf) => { const tot = list.reduce((a, s) => a + 
 const SPECIES = Object.values(FISH), CRIT = Object.values(CRITTERS), MONSTERS = SPECIES.filter(s => s.monster);
 export const sizeOf = f => f.sp.len * f.rank.size;
 export class Life {
-  constructor(rng) { this.rng = rng; this.fish = []; this.crawl = []; this.nid = 1; this.spooked = []; this.target = 38; this.crawlTarget = 36; }
+  constructor(rng) { this.rng = rng; this.fish = []; this.crawl = []; this.nid = 1; this.spooked = []; this.target = 58; this.crawlTarget = 36; }
   pickRank() { return rankOf(pickWeighted(this.rng, RANK_TABLE, r => r.w).k); }
   make(x, critter) {
     const rng = this.rng, biome = bio(regionAt(x).biome), pool = (critter ? CRIT : SPECIES).filter(s => !s.monster && s.biomes.includes(biome));
@@ -220,11 +220,11 @@ export class Fishing {
     if (R.st === 'charging') { R.chargeT += dt; R.charge = Math.min(1, R.chargeT / 1.1); R.castU = .4 * Math.min(1, R.chargeT / .35);
       if (!inp.charge) { const dist = 5 + R.charge * 30, tx = clamp(tip.x + R.face * dist, 3, 2395); R.target = { x: tx, d: 0 }; R.st = 'casting'; R.castT = .5; R.castU = .4; R.cast0 = { x: tip.x, h: tip.h }; this.say(''); } return; }
     if (R.st === 'casting') { R.castT -= dt; R.castU = Math.min(1, .4 + (.5 - R.castT) / .5 * .6); const k = 1 - Math.max(0, R.castT) / .5; R.lure = { x: R.cast0.x + (R.target.x - R.cast0.x) * k, d: -Math.sin(k * Math.PI) * 4 };
-      if (R.castT <= 0) { R.lure = { x: R.target.x, d: 0 }; R.st = 'wait'; R.jig = false; R.lim = 30; this.fx.push({ k: 'splash', x: R.lure.x, t: .8 }); R.waitT = 0; } return; }
+      if (R.castT <= 0) { R.lure = { x: R.target.x, d: 0 }; R.st = 'wait'; R.jig = false; R.lim = 45; this.fx.push({ k: 'splash', x: R.lure.x, t: .8 }); R.waitT = 0; } return; }
     if (R.st === 'wait') {
       R.waitT += dt; R.castU = 0; const L = R.lure, sb = seabed(L.x), reeling = !!inp.reel; R.moving = reeling; R.jig = reeling;
       if (reeling) { const dx = tip.x - L.x; L.x += Math.sign(dx) * Math.min(Math.abs(dx), 2.4 * dt); L.d = Math.max(0, L.d - .9 * dt); if (Math.abs(dx) < 2.2 && L.d < 1.2) { R.st = 'ready'; if (R.bait !== 'lure') this.say('Reeled in. The bait is still on'); R.keepBait = true; if (R.bait !== 'lure') this.baits[R.bait] = (this.baits[R.bait] || 0) + (R.bait === 'live' ? 0 : 1); return; } }
-      else { R.lim = clamp((R.lim == null ? 30 : R.lim) + (inp.down ? 8 * dt : 0), 4, Math.min(sb - .4, 420)); L.d = Math.min(R.lim, L.d + 1.3 * dt); }
+      else { R.lim = clamp((R.lim == null ? 45 : R.lim) + (inp.down ? 22 * dt : 0), 4, Math.min(sb - .4, 900)); L.d = Math.min(R.lim, L.d + (inp.down ? 4 : 2) * dt); }
       return; }
     if (R.st === 'bite') { R.bite.t -= dt; if (inp.hook) this.setHook(); else if (R.bite.t <= 0) { const f = R.bite.f; this.say(R.bait === 'lure' ? 'Too slow: it let go' : 'It took the bait and let go', 'warn'); f.st = 'swim'; f.cd = 4; R.bite = null; R.st = 'wait'; R.waitT = 0; } return; }
     if (R.st === 'fight') { this.fight(dt, ctx, inp); return; }
@@ -257,14 +257,14 @@ export class Fishing {
     const Tt = clamp(F * (reel ? 1.14 : .56) / LS, 0, 1.5); R.T += (Tt - R.T) * Math.min(1, dt * 5); R.pull = F;
     const away = (R.mode === 'run' || R.mode === 'surge' || R.mode === 'dive') ? F * 3.6 * (reel ? .3 : 1) : F * .5 * (reel ? 0 : 1);
     const reelPow = reel ? (2.1 + .3 * this.S.haul) * (1 - .45 * R.T) * (1 - clamp(F - .5, 0, .5) * .6) : 0;
-    R.D = clamp(R.D + (away - reelPow) * dt, 0, 170);
+    R.D = clamp(R.D + (away - reelPow) * dt, 0, 300);
     const drain = (.016 + .075 * Math.max(0, R.T - .22) * (reel ? 1 : .3)) / (.45 + size * .3) * (mon ? .5 : 1) * 1.7; R.stam = clamp(R.stam - drain * dt + (R.mode === 'rest' ? .006 * dt : 0), 0, 1);
     if (mon && reel && R.T > .3) mon.hp -= mon.maxHp * .008 * dt;
     R.strain = R.T > .82 ? R.strain + (R.T - .82) * dt * 5 : Math.max(0, R.strain - dt * .8); R.slack = R.T < .1 ? R.slack + dt : Math.max(0, R.slack - dt * 2);
     const sb = seabed(R.from.x + R.dir * R.D * .8), tgtDive = R.mode === 'dive' ? .95 : .15 + Math.min(.4, size * .06); R.dive += (tgtDive - R.dive) * dt * 1.5;
     f.x = R.from.x + R.dir * R.D * Math.cos(R.dive); f.d = clamp(R.D * Math.sin(R.dive) + 0.3, .3, sb - .5); f.dir = R.dir; f.ph += dt;
     if (!mon && !f.sp.monster) this.rollMonster(dt, f);
-    if (R.T >= 1.03 || R.strain >= 1 || R.D >= 168) { this.snap(); return; }
+    if (R.T >= 1.03 || R.strain >= 1 || R.D >= 296) { this.snap(); return; }
     if (R.slack > 2.6) { this.say('Slack line: the hook slipped out', 'bad'); if (mon) this.monsterEscape(); else this.flee(f); this.clearRod(); return; }
     if (mon && mon.hp <= 0) { this.monsterDies(); return; }
     if (!mon && R.D <= 1.7 && R.stam < .42) {
@@ -294,7 +294,7 @@ export class Fishing {
   towAccel() { const m = this.monster; if (!m || this.rod.st !== 'fight') return 0; const R = this.rod, F = R.pull || 0; return R.dir * (R.mode === 'rest' ? .15 : .55 + F * .9) * (.4 + .6 * clamp(m.hp / m.maxHp, 0, 1)) * (1 - m.stuck * .06); }
   stepMonster(dt, ctx, inp) {
     const m = this.monster; if (!m) return; const R = this.rod;
-    if (R.st === 'fight' && R.D < 14 && (R.mode === 'surge' || R.mode === 'run')) { m.thrash += dt; if (m.thrash > 2.4) { m.thrash = 0; const d = Math.min(14, 4 + m.sp.len * .8); this.B.hp = Math.max(0, this.B.hp - d * (1 - this.S.armor)); this.say(m.sp.name + ' slams the hull: -' + Math.round(d), 'bad'); this.fx.push({ k: 'slam', t: .5 }); } }
+    if (R.st === 'fight' && R.D < 10 + m.sp.len * .35 && (R.mode === 'surge' || R.mode === 'run')) { m.thrash += dt; if (m.thrash > 2.4) { m.thrash = 0; const d = Math.min(14, 4 + m.sp.len * .8); this.B.hp = Math.max(0, this.B.hp - d * (1 - this.S.armor)); this.say(m.sp.name + ' slams the hull: -' + Math.round(d), 'bad'); this.fx.push({ k: 'slam', t: .5 }); } }
     /* the mate throws a harpoon every few seconds while it is in reach */
     if (R.st === 'fight' && this.S.harpoons > 0) { this.mateCd -= dt; if (this.mateCd <= 0) { this.mateCd = this.S.gun ? 2.2 : 4.6; this.throwHarpoon('mate', ctx); } }
     if (R.st === 'fight' && R.throwT > 0) R.throwT -= dt;
@@ -314,7 +314,7 @@ export class Fishing {
   }
   throwHarpoon(by, ctx) {
     const tgt = this.harpTarget(); if (!tgt || this.S.harpoons <= 0 || this.harpStuck + this.harp.filter(h => !h.done).length >= this.harpCap()) return false; if (by === 'player' && this.harpCd > 0) return false;
-    const from = (ctx || this.ctx).tip, dx = tgt.x - from.x; if (Math.abs(dx) > 40 || tgt.d > 16) { if (by === 'player') this.say(tgt.d > 16 ? 'It is too deep for a harpoon' : 'Out of range', 'warn'); return false; }
+    const from = (ctx || this.ctx).tip, dx = tgt.x - from.x; if (Math.abs(dx) > 60 || tgt.d > 30) { if (by === 'player') this.say(tgt.d > 30 ? 'It is too deep for a harpoon' : 'Out of range', 'warn'); return false; }
     this.harpCd = by === 'player' ? (this.S.gun ? 1.2 : 2.4) : 0; this.harpStuck += 0; this.harp.push({ x: from.x, h: from.h, tx: tgt.x, td: tgt.d, t: 0, T: .3 + Math.abs(dx) / 120, by, mon: tgt.mon, f: tgt.f, hit: this.rng() < (.72 + (this.S.gun ? .15 : 0) + (by === 'player' ? .08 : 0)) });
     if (by === 'player') this.rod.throwT = .7; return true;
   }

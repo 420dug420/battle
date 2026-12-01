@@ -24,12 +24,12 @@ const NEXT = { calm: { calm: 3, breezy: 3, fog: 1 }, breezy: { calm: 2, breezy: 
   storm: { rough: 2, storm: 1, tempest: .6 }, tempest: { storm: 2, tempest: .3 }, fog: { calm: 2, fog: 1, breezy: 1 } };
 /* the line out from port */
 export const REGIONS = [                                                   // the seabed drops away fast: deep water is a short run from port
-  { x0: 0, x1: 40, biome: 'harbour', n: 'Harbour', d0: 3, d1: 6 },
-  { x0: 40, x1: 140, biome: 'shallows', n: 'Sunlit Shallows', d0: 6, d1: 25 },
-  { x0: 140, x1: 380, biome: 'kelp', n: 'Kelp Forest', d0: 25, d1: 80 },
-  { x0: 380, x1: 900, biome: 'open', n: 'Open Sea', d0: 80, d1: 400 },
-  { x0: 900, x1: 1200, biome: 'wreck', n: 'Drowned Wreck', d0: 300, d1: 380 },
-  { x0: 1200, x1: 2400, biome: 'abyss', n: 'The Deep', d0: 600, d1: 3000 },
+  { x0: 0, x1: 40, biome: 'harbour', n: 'Harbour', d0: 5, d1: 14 },
+  { x0: 40, x1: 140, biome: 'shallows', n: 'Sunlit Shallows', d0: 14, d1: 55 },
+  { x0: 140, x1: 380, biome: 'kelp', n: 'Kelp Forest', d0: 55, d1: 190 },
+  { x0: 380, x1: 900, biome: 'open', n: 'Open Sea', d0: 190, d1: 900 },
+  { x0: 900, x1: 1200, biome: 'wreck', n: 'Drowned Wreck', d0: 700, d1: 820 },
+  { x0: 1200, x1: 2400, biome: 'abyss', n: 'The Deep', d0: 1200, d1: 5000 },
 ];
 export const WORLD_END = 2400;
 export const regionAt = x => REGIONS.find(r => x >= r.x0 && x < r.x1) || REGIONS[REGIONS.length - 1];
