@@ -12,6 +12,8 @@ import * as SFX from './sfx.js';
 import { makeCloud } from './cloud.js';
 import { PartyHost, GuestRun, applySnap } from './party.js';
 import { buildOf, resolveStyles } from './run.js';
+const EMBED = (() => { try { return !!(window.frameElement && window.frameElement.dataset.pwEmbed); } catch (e) { return false; } })();     // run inside the dock page's frame
+if (EMBED) { document.documentElement.classList.add('embedded'); document.body.classList.add('embedded', 'panelonly'); }
 const DISCORD_CLIENT_ID = typeof __DISCORD_CLIENT_ID__ === 'string' ? __DISCORD_CLIENT_ID__ : '';
 const BASE_STYLES = [{ id: 'cut', name: 'Cut', hands: 0 }, { id: 'chop', name: 'Chop', hands: 0 }, { id: 'attack2', name: 'Horizontal sweep', hands: 0 }, { id: 'lunge', name: 'Lunge', hands: 2 }];
 {
@@ -795,7 +797,7 @@ const BASE_STYLES = [{ id: 'cut', name: 'Cut', hands: 0 }, { id: 'chop', name: '
     cmd({ t: 'say', text: 'Manual combat: mouse aims and attacks, Q blocks, Shift dashes, G or middle click grabs.' });
     cmd({ t: 'spawn', list: [{ tier: 'leather', dur: CFG.tiers.leather.dur, ai: 'stand' }] });
     const clearKeys = () => { for (const k in keys) keys[k] = k === 'fin' ? '' : false; };
-    runui = initRunUI({ $, live, FONT, readLook, portrait, cloud: () => cloud, lookOptions: tiers => { const pools = (tiers || ['leather', 'mail', 'plate']).map(t => M3.rankPools[t]).filter(Boolean), ok = (k, v) => !v || pools.some(p => p[k].includes(v));      // only the head, body and metal pieces of the armor tiers you may use
+    runui = initRunUI({ embed: EMBED, $, live, FONT, readLook, portrait, cloud: () => cloud, lookOptions: tiers => { const pools = (tiers || ['leather', 'mail', 'plate']).map(t => M3.rankPools[t]).filter(Boolean), ok = (k, v) => !v || pools.some(p => p[k].includes(v));      // only the head, body and metal pieces of the armor tiers you may use
       return Object.fromEntries([['head', 'lkhead', 'heads'], ['body', 'lkbody', 'bodies'], ['liv', 'lkliv', null], ['metal', 'lkmetal', 'metals']].map(([k, id, pk]) => [k, [...$(id).options].filter(o => !pk || ok(pk, o.value)).map(o => ({ v: o.value, l: o.textContent }))])); }, styles: () => BASE_STYLES.concat(libStyles), hands: () => live.weaponInfo().twoHanded ? 2 : 1, stopRec: () => { rec = null; snaps = []; }, clearKeys, focusStage: () => cv.focus(),
       afterLeave: () => { cmd({ t: 'set', chainStyles: null }); startRec(); cmd({ t: 'manual', on: true }); cmd({ t: 'spawn', list: [{ tier: 'leather', dur: CFG.tiers.leather.dur, ai: 'stand' }] }); applySettings(); } });
     // Discord Activity: when this page runs inside Discord, sign in, use the instance as the room, and keep the Rich Presence line current
@@ -814,8 +816,22 @@ const BASE_STYLES = [{ id: 'cut', name: 'Cut', hands: 0 }, { id: 'chop', name: '
     };
     $('mRun').onclick = () => setMode('run'); $('mTest').onclick = () => setMode('test');
     let mode = 'run'; try { mode = localStorage.getItem('pw.mode') || 'run'; } catch (e) { }
+    if (EMBED) mode = 'run';
     setMode(mode);
     prewarmEnemies();
+    if (EMBED) {                                                    // inside the dock page: no menus of our own, the camp opens only when a tent asks for it
+      if (runui.modal) runui.closeModal();
+      window.PWAPI = {
+        ready: true,
+        state: () => { const r = runui.run; return { phase: r.phase, modal: runui.modal, active: runui.active, created: !!runui.profile.created, name: runui.profile.name, level: runui.profile.level, wave: r.wave }; },
+        gold: () => runui.profile.gold | 0,
+        setGold: n => runui.setGold(n),
+        open: id => { if (!runui.active) setMode('run'); return runui.openStation(id); },
+        panelOnly: on => { document.body.classList.toggle('panelonly', !!on); },
+        focus: () => { try { window.focus(); cv.focus(); } catch (e) { } },
+        saveNow: () => runui.saveNow(),
+      };
+    }
     requestAnimationFrame(frame);
   }
   try { window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(() => { const o = {}; IDS.forEach(id => o[id] = $(id).value); o.inv = $('inv').checked; o.dbg = $('dbg').checked; ['manual', 'skripo', 'skshove'].forEach(id => o[id] = $(id).checked); return o; }); } catch (e) { }

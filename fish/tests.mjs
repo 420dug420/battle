@@ -3,6 +3,7 @@ import { SLOTS, SLOT_KEYS, newBoat, boatStats, upgradeCost } from './boatdata.js
 import { Ocean, Boat, SEA, seabed, regionAt, WORLD_END } from './ocean.js';
 import { FISH, CRITTERS } from './species.js';
 import { newPlayer, stepPlayer, nearLadder, JUMP } from './player.js';
+import { DOCK, STATIONS, dockCol, stationNear, atMoor } from './dockdata.js';
 import { Fishing, Life, appeal, BAITS, rankOf, itemValue } from './fishing.js';
 const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 let fails = 0; const assert = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } };
@@ -61,7 +62,23 @@ let fails = 0; const assert = (c, m) => { if (!c) { fails++; console.log('FAIL',
     for (let i = 0; i < 60 * 40 && F.rod.st === 'fight'; i++) { const inp = {}; bot(F.rod, inp); F.step(1 / 60, ctx, inp); if (F.rod.fish) { const sd = Math.sign(F.rod.fish.x - F.rod.from.x); if (sd && sd !== side0) flips++; } }
     assert(flips === 0, 'the fish never swaps sides of the boat during a fight');
   }
-const g0 = F.gold; if (F.hold.length) { B.place(10); B.vx = 0; assert(F.sell() >= 0 && F.gold >= g0, 'selling at the quay pays'); B.place(100); }
+/* the docks: no boat means no mounts and no monsters; at the market you are always at the quay */
+  {
+    const mk = (len) => ({ sp: Object.assign({}, Object.values(FISH)[0], { len }), rank: rankOf('normal'), biome: 'open', x: 100, d: 3, ph: 0, dir: 1, crit: false, len });
+    F.mounts = []; F.hasBoat = false; F.landFish(mk(2.2)); assert(F.mounts.length === 0 && F.rod.landKind === 'arms', 'without a boat a big fish is carried, not mounted'); F.rod.landT = 0; F.step(1 / 60, ctx, {}); F.hasBoat = true;
+    F.monster = null; F.carcass = null; F.noMonsters = true; F.rollMonster(1e6, mk(2)); assert(!F.monster, 'no monsters take a fish while you are on the docks'); F.noMonsters = false;
+    B.place(900); B.vx = 0; F.atDock = false; assert(!F.atQuay(), 'far out at sea you are not at the quay'); F.atDock = true; assert(F.atQuay(), 'on the docks you are always at the market'); F.atDock = false; B.place(100);
+  }
+  assert(new Set(STATIONS.map(s => s.id)).size === STATIONS.length && STATIONS.every(s => s.x > DOCK.left + 2 && s.x < DOCK.end), 'dock stations are unique and stand on the dock');
+  assert(['book', 'stats', 'shop', 'style', 'hire', 'cart'].every(id => STATIONS.find(s => s.id === id && s.kind === 'camp')) && STATIONS.some(s => s.kind === 'market') && STATIONS.some(s => s.kind === 'yard') && STATIONS.some(s => s.kind === 'board' && s.x === DOCK.moor), 'the camp stations, the market, the boatyard and the gangway are all on the dock');
+  assert(stationNear(-24).id === 'cart' && stationNear(-4).id === 'market' && stationNear(0.5) === null && stationNear(20) === null, 'the nearest station is found, open dock gives none');
+  assert(atMoor(DOCK.moor + 1, 0.2) && !atMoor(DOCK.moor + 6, 0) && !atMoor(DOCK.moor, 3), 'a boat is moored when beside the pier and slow');
+  {
+    const P2 = newPlayer(DOCK.startX), col = dockCol(); for (let i = 0; i < 60 * 12; i++) stepPlayer(P2, { dir: 1, run: true }, 1 / 60, col, { boatX: 0 });
+    assert(P2.mode === 'walk' || P2.z > DOCK.end, 'running right along the pier ends on the deck or in the sea past the end'); const P3 = newPlayer(DOCK.left + 3); for (let i = 0; i < 60 * 8; i++) stepPlayer(P3, { dir: -1, run: true }, 1 / 60, col, { boatX: 0 });
+    assert(P3.z >= DOCK.left - .3 && P3.mode === 'walk' && P3.y === 0, 'the land ends at a wall at the left edge of the quay');
+  }
+  const g0 = F.gold; if (F.hold.length) { B.place(10); B.vx = 0; assert(F.sell() >= 0 && F.gold >= g0, 'selling at the quay pays'); B.place(100); }
   /* monster: force one on a hooked fish, harpoon and reel it dead, tow the carcass to the quay */
   for (let i = 0; i < 60 * 900 && F.rod.st !== 'fight'; i++) { const R = F.rod, inp = {}; if (R.st === 'ready') inp.charge = true; if (R.st === 'charging') inp.charge = R.chargeT < .7; if (R.st === 'bite') inp.hook = true; F.step(1 / 60, ctx, inp); }
   assert(F.rod.st === 'fight' && F.forceMonster('ironmaw') && F.monster && F.monster.hp > 400, 'a monster takes the hooked fish');

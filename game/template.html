@@ -22,6 +22,14 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+html.embedded, body.embedded { background: transparent; overflow: hidden; }
+body.embedded .wrap { max-width: none; padding: 0; gap: 0; }
+body.embedded header, body.embedded .side, body.embedded .under, body.embedded .stagecol > .sub { display: none; }
+body.embedded .main { display: block; }
+body.embedded .stagecol { position: relative; width: 100%; }
+body.embedded #stage { box-shadow: none; }
+body.embedded.panelonly #stage, body.embedded.panelonly #hud { visibility: hidden; }
+
 html, body { margin: 0; background: var(--ink); color: var(--bone); font-family: var(--body); font-size: 13px; line-height: 1.45; }
 .wrap { max-width: 1400px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }

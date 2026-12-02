@@ -364,6 +364,17 @@ export function initRunUI(env) {
     return false;
   };
 
+  /* the dock page (fish/boatview.js) drives these: it holds the camp's stations as tents on the dock and opens their menus over its own picture */
+  ui.openStation = id => {
+    if (!ui.active) return false;
+    if (!profile.created) { open('create'); return true; }
+    if (id === 'book') { book.sel = null; book.prof = null; bookLoad(); }
+    if (id === 'cart') live.player.x = R.RUNCFG.cart.x;                  // standing at the cart is what lets a solo player depart
+    open(id); return true;
+  };
+  ui.closeModal = close;
+  ui.setGold = n => { profile.gold = Math.max(0, Math.floor(n) || 0); save(); };
+
   /* ---------- drawing: world dressing and the HUD, on the 640x360 stage ---------- */
   const rr = (c, x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
   function win(c, x, y, w, h) {
@@ -386,7 +397,7 @@ export function initRunUI(env) {
   /* a living camp: your hirelings sit at the fire or spar by the dummy, and fighters from the Book of Swords who are away drift about the edges as ghosts */
   const ghosts = { list: [], at: -1e9, busy: false };
   function ghostLoad() {
-    const cl = env.cloud && env.cloud(); if (!cl || ghosts.busy || Date.now() - ghosts.at < 300000) return; ghosts.busy = true; ghosts.at = Date.now();
+    const cl = env.cloud && env.cloud(); if (env.embed || !cl || ghosts.busy || Date.now() - ghosts.at < 300000) return; ghosts.busy = true; ghosts.at = Date.now();
     cl.book('').then(r => {
       const others = ((r && r.players) || []).filter(x => x.name !== profile.name).slice(0, 3);
       return Promise.all(others.map(x => cl.profile(x.id).then(q => q && q.profile ? { name: x.name, level: x.level, prof: q.profile } : null).catch(() => null)));

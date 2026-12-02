@@ -23,6 +23,14 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+html.embedded, body.embedded { background: transparent; overflow: hidden; }
+body.embedded .wrap { max-width: none; padding: 0; gap: 0; }
+body.embedded header, body.embedded .side, body.embedded .under, body.embedded .stagecol > .sub { display: none; }
+body.embedded .main { display: block; }
+body.embedded .stagecol { position: relative; width: 100%; }
+body.embedded #stage { box-shadow: none; }
+body.embedded.panelonly #stage, body.embedded.panelonly #hud { visibility: hidden; }
+
 html, body { margin: 0; background: var(--ink); color: var(--bone); font-family: var(--body); font-size: 13px; line-height: 1.45; }
 .wrap { max-width: 1400px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 header { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
@@ -21097,6 +21105,26 @@ void main(){
       }
       return false;
     };
+    ui.openStation = (id) => {
+      if (!ui.active) return false;
+      if (!profile.created) {
+        open("create");
+        return true;
+      }
+      if (id === "book") {
+        book.sel = null;
+        book.prof = null;
+        bookLoad();
+      }
+      if (id === "cart") live.player.x = RUNCFG.cart.x;
+      open(id);
+      return true;
+    };
+    ui.closeModal = close;
+    ui.setGold = (n) => {
+      profile.gold = Math.max(0, Math.floor(n) || 0);
+      save();
+    };
     const rr = (c, x, y, w, h, r) => {
       c.beginPath();
       if (c.roundRect) c.roundRect(x, y, w, h, r);
@@ -21142,7 +21170,7 @@ void main(){
     const ghosts = { list: [], at: -1e9, busy: false };
     function ghostLoad() {
       const cl2 = env2.cloud && env2.cloud();
-      if (!cl2 || ghosts.busy || Date.now() - ghosts.at < 3e5) return;
+      if (env2.embed || !cl2 || ghosts.busy || Date.now() - ghosts.at < 3e5) return;
       ghosts.busy = true;
       ghosts.at = Date.now();
       cl2.book("").then((r) => {
@@ -31786,6 +31814,17 @@ void main(){
   }
 
   // game/app.js
+  var EMBED = (() => {
+    try {
+      return !!(window.frameElement && window.frameElement.dataset.pwEmbed);
+    } catch (e) {
+      return false;
+    }
+  })();
+  if (EMBED) {
+    document.documentElement.classList.add("embedded");
+    document.body.classList.add("embedded", "panelonly");
+  }
   var DISCORD_CLIENT_ID = true ? "1575635299189653668" : "";
   var BASE_STYLES = [{ id: "cut", name: "Cut", hands: 0 }, { id: "chop", name: "Chop", hands: 0 }, { id: "attack2", name: "Horizontal sweep", hands: 0 }, { id: "lunge", name: "Lunge", hands: 2 }];
   {
@@ -33027,6 +33066,7 @@ void main(){
         for (const k in keys) keys[k] = k === "fin" ? "" : false;
       };
       runui = initRunUI({
+        embed: EMBED,
         $,
         live,
         FONT,
@@ -33093,8 +33133,36 @@ void main(){
         mode = localStorage.getItem("pw.mode") || "run";
       } catch (e) {
       }
+      if (EMBED) mode = "run";
       setMode(mode);
       prewarmEnemies();
+      if (EMBED) {
+        if (runui.modal) runui.closeModal();
+        window.PWAPI = {
+          ready: true,
+          state: () => {
+            const r = runui.run;
+            return { phase: r.phase, modal: runui.modal, active: runui.active, created: !!runui.profile.created, name: runui.profile.name, level: runui.profile.level, wave: r.wave };
+          },
+          gold: () => runui.profile.gold | 0,
+          setGold: (n) => runui.setGold(n),
+          open: (id) => {
+            if (!runui.active) setMode("run");
+            return runui.openStation(id);
+          },
+          panelOnly: (on2) => {
+            document.body.classList.toggle("panelonly", !!on2);
+          },
+          focus: () => {
+            try {
+              window.focus();
+              cv.focus();
+            } catch (e) {
+            }
+          },
+          saveNow: () => runui.saveNow()
+        };
+      }
       requestAnimationFrame(frame);
     };
     const $ = (id) => document.getElementById(id);

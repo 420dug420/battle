@@ -110,7 +110,7 @@ export class Fishing {
     if (worst && item.value > worst.value) { this.catch.splice(this.catch.indexOf(worst), 1, item); this.say('Hold full: ' + worst.name + ' thrown back for ' + item.name, 'warn'); return true; }
     this.say('Hold full: ' + item.name + ' thrown back', 'warn'); return false;
   }
-  atQuay() { return this.B.x < 34 && Math.abs(this.B.vx) < 1.6; }
+  atQuay() { return !!this.atDock || (this.B.x < 34 && Math.abs(this.B.vx) < 1.6); }       // on the docks you are always at the market
   sell() {
     if (!this.atQuay()) { this.say('Bring the boat alongside the quay to sell', 'warn'); return 0; }
     const all = this.catch.concat(this.mounts); let g = 0, n = all.length; for (const c of all) g += itemValue(c, this.t, this.S); this.catch = []; this.mounts = [];
@@ -285,7 +285,7 @@ export class Fishing {
   }
   landFish(f) {
     const R = this.rod, it = mkItem(f, this.t), big = it.len >= BIG_LEN; this.stats.caught++; this.life.remove(f); R.fish = null; R.T = 0; R.air = 0; R.st = 'landed'; R.landed = f; this.fx.push({ k: 'splash', x: f.x, t: .8 });
-    if (big && this.mounts.length < this.S.mounts) { this.mounts.push(it); R.landKind = 'mount'; R.landT = 1; R.holdItem = null; this.say(it.name + ' (' + it.len + ' m) hooked onto the rigging', 'good'); }
+    if (big && this.hasBoat !== false && this.mounts.length < this.S.mounts) { this.mounts.push(it); R.landKind = 'mount'; R.landT = 1; R.holdItem = null; this.say(it.name + ' (' + it.len + ' m) hooked onto the rigging', 'good'); }
     else { R.landKind = 'arms'; R.landT = big ? 1.4 : 2.2; R.holdItem = it; this.say(it.name + ' (' + it.len + ' m) in your arms', 'good'); }
   }
   /* big fish hang from the rigging mounts; small ones are carried overhead, then go in the hold */
@@ -295,7 +295,7 @@ export class Fishing {
     const R = this.rod, b = regionAt(R.from.x).biome, night = this.O.light() < .3, rr = { harbour: 0, shallows: .002, kelp: .004, open: .007, wreck: .012, abyss: .018 }[b] || 0;
     return rr * (f.len > 1.2 ? 1.8 : 1) * (R.liveBait ? 3 : 1) * (night ? 1.6 : 1) * (this.O.amp > 2 ? 1.3 : 1);
   }
-  rollMonster(dt, f) { if (this.monster || this.carcass) return; if (this.rng() < this.monsterRate(f) * dt) this.spawnMonster(f); }
+  rollMonster(dt, f) { if (this.monster || this.carcass || this.noMonsters) return; if (this.rng() < this.monsterRate(f) * dt) this.spawnMonster(f); }
   pickMonster(x) { const b = bio(regionAt(x).biome), pool = MONSTERS.filter(m => m.biomes.includes(b)); const list = pool.length ? pool : MONSTERS; return list[Math.floor(this.rng() * list.length)]; }
   spawnMonster(f, spId) {
     const R = this.rod, sp = spId ? FISH[spId] : this.pickMonster(R.from.x), eaten = f; if (!sp || !R.fish) return false;

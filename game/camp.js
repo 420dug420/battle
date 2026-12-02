@@ -253,3 +253,6 @@ export function drawStation(c, id, x, base, near, t) {
 }
 
 /* ---------- the battlefield: a wide, trampled plain under a grey sky, smoke from the fighting beyond ---------- */
+
+/* the dock page (fish/dockart.js) reuses these pieces of the camp's pixel art */
+export { tent, pavilion, crate, barrel, lantern, pine, rock, stump, fern, box, ell, disc, shadow, shade, R as RECT, OUT as OUTLINE };
