@@ -801,14 +801,17 @@ const BASE_STYLES = [{ id: 'cut', name: 'Cut', hands: 0 }, { id: 'chop', name: '
       return Object.fromEntries([['head', 'lkhead', 'heads'], ['body', 'lkbody', 'bodies'], ['liv', 'lkliv', null], ['metal', 'lkmetal', 'metals']].map(([k, id, pk]) => [k, [...$(id).options].filter(o => !pk || ok(pk, o.value)).map(o => ({ v: o.value, l: o.textContent }))])); }, styles: () => BASE_STYLES.concat(libStyles), hands: () => live.weaponInfo().twoHanded ? 2 : 1, stopRec: () => { rec = null; snaps = []; }, clearKeys, focusStage: () => cv.focus(),
       afterLeave: () => { cmd({ t: 'set', chainStyles: null }); startRec(); cmd({ t: 'manual', on: true }); cmd({ t: 'spawn', list: [{ tier: 'leather', dur: CFG.tiers.leather.dur, ai: 'stand' }] }); applySettings(); } });
     // Discord Activity: when this page runs inside Discord, sign in, use the instance as the room, and keep the Rich Presence line current
-    initDiscord({ clientId: DISCORD_CLIENT_ID, onError: m => sim.say('info', 'Discord: ' + m) }).then(d => {
-      if (!d) return; window.PW.discord = d;
+    // (the dock page signs in itself and hands the result over through PWAPI.setDiscord, because this frame is not the one Discord loaded)
+    let cloudState = 'none';
+    const adoptDiscord = d => {
+      if (!d || window.PW.discord) return; window.PW.discord = d;
       $('netroom').value = d.roomName; $('netbase').value = d.wsBase;
       sim.say('info', 'Discord: signed in as ' + d.name + '.'); if (!party) netConnect();
-      if (d.token) { cloud.setToken(d.token); cloud.load().then(r => { if (r && r.save) runui.loadSave(r.save); else runui.saveNow(); }).catch(() => sim.say('info', 'Save server unreachable: playing on this device\'s save.')); }
+      if (d.token) { cloudState = 'loading'; cloud.setToken(d.token); cloud.load().then(r => { if (r && r.save) runui.loadSave(r.save); else runui.saveNow(); cloudState = 'done'; }).catch(() => { cloudState = 'failed'; sim.say('info', 'Save server unreachable: playing on this device\'s save.'); }); }
       addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') cloud.flush(true); });
       setInterval(() => { const r = runui.run; d.setPresence(r.phase === 'camp' ? 'In camp' : r.phase === 'dead' ? 'Fell in the field' : 'Wave ' + r.wave, runui.profile.name + ' · Lv ' + runui.profile.level, performance.now() / 1000); }, 2000);
-    });
+    };
+    if (!EMBED) initDiscord({ clientId: DISCORD_CLIENT_ID, onError: m => sim.say('info', 'Discord: ' + m) }).then(adoptDiscord);
     const setMode = m => {
       document.body.classList.toggle('runmode', m === 'run'); $('mRun').setAttribute('aria-pressed', m === 'run'); $('mTest').setAttribute('aria-pressed', m !== 'run');
       if (m === 'run') runui.enter(); else if (runui.active) runui.leave();
@@ -825,6 +828,10 @@ const BASE_STYLES = [{ id: 'cut', name: 'Cut', hands: 0 }, { id: 'chop', name: '
         ready: true,
         state: () => { const r = runui.run; return { phase: r.phase, modal: runui.modal, active: runui.active, created: !!runui.profile.created, name: runui.profile.name, level: runui.profile.level, wave: r.wave }; },
         gold: () => runui.profile.gold | 0,
+        setDiscord: adoptDiscord,
+        cloud: () => cloudState,
+        getExtra: k => runui.getExtra(k),
+        setExtra: (k, v) => runui.setExtra(k, v),
         setGold: n => runui.setGold(n),
         open: id => { if (!runui.active) setMode('run'); return runui.openStation(id); },
         panelOnly: on => { document.body.classList.toggle('panelonly', !!on); },

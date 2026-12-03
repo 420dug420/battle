@@ -373,6 +373,8 @@ export function initRunUI(env) {
     open(id); return true;
   };
   ui.closeModal = close;
+  ui.getExtra = k => profile.extra && profile.extra[k] != null ? JSON.parse(JSON.stringify(profile.extra[k])) : null;       // other pages keep their own part of the save here (the docks page: the fishing)
+  ui.setExtra = (k, v) => { if (!profile.extra || typeof profile.extra !== 'object') profile.extra = {}; if (v == null) delete profile.extra[k]; else profile.extra[k] = v; save(); };
   ui.setGold = n => { profile.gold = Math.max(0, Math.floor(n) || 0); save(); };
 
   /* ---------- drawing: world dressing and the HUD, on the 640x360 stage ---------- */

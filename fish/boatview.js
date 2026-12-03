@@ -10,6 +10,8 @@ import * as art from './seaart.js';
 import { DOCK, STATIONS, dockCol, stationNear, atMoor } from './dockdata.js';
 import { drawDock } from './dockart.js';
 import BUILTIN_ANIMS from '../game/anims.json';
+import { initDiscord, inDiscord } from '../game/discord.js';
+const DISCORD_CLIENT_ID = typeof __DISCORD_CLIENT_ID__ === 'string' ? __DISCORD_CLIENT_ID__ : '';
 const { mixc, rgba, hash, BIOWATER } = art;
 const W = 960, H = 540, Y0 = 300, HOR = 232, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const cv = document.getElementById('stage'), g = cv.getContext('2d'); cv.width = W; cv.height = H; g.imageSmoothingEnabled = false;
@@ -21,7 +23,7 @@ let model = null, pic = null, picF = null, speed = 1, keys = {}, pressed = {}, f
 const P = newPlayer(-2); P.use = null;
 let loc = 'dock', owned = false, swimT = 0;                    // where you are (the docks, or on your boat at sea) and whether the boat has been bought
 const DCOL = dockCol(), ysNow = () => loc === 'dock' ? Y0 : Y0 + B.heave * PXU * .85, anchorX = () => loc === 'dock' ? P.z : B.x + P.z * Math.cos(B.pitch);
-const arena = { frame: null, ready: false, failed: !window.__ARENA_HTML, shown: false, needCreate: false, last: 0, carry: 0 };
+const arena = { frame: null, ready: false, failed: !window.__ARENA_HTML, shown: false, needCreate: false, last: 0, carry: 0, discord: null, dpending: inDiscord(), dsent: false, cloudDone: false, extraKey: '' };
 for (const x of BUILTIN_ANIMS) if ((x.type || 'attack') !== 'attack' && x.keys && x.keys.length) M3.registerAnim({ id: x.id, type: x.type, two: x.load ? x.load === '2' : !!x.two, contact: x.contact, loop: x.loop, len: x.len, end: x.end, keys: x.keys });   // animations made in the Animator replace the built-in poses
 let camYv = 0, zoom = 1, VW = 960, camX = 20, camV = 0, camY = 0, shake = 0, lastHp = 0, dread = 0, flashMsg = null, tension = 0;
 const wake = [], smoke = [], splashes = [], bubbles = [];
@@ -100,10 +102,18 @@ function openCamp(id) {
   const a = api(); if (!a) { F.say(arena.failed ? 'The camp is not available on this page' : 'The camp is still loading', 'warn'); return; }
   keys = {}; pressed = {}; arena.frame.style.display = 'block'; arena.shown = true; arena.needCreate = !a.state().created; a.open(id); a.panelOnly(true); a.focus(); arena.id = id;
 }
+function discordSync(a) {
+  if (arena.discord && !arena.dsent) { arena.dsent = true; try { a.setDiscord(arena.discord); } catch (e) { } }      // signed in here (this is the page Discord loaded); the camp frame gets the sign-in
+  if (!arena.cloudDone && (!arena.discord || arena.dsent)) {                                                       // under Discord the server's save is the truth: take the fishing part of it once it has loaded
+    const c = arena.discord ? a.cloud() : 'none';
+    if (c === 'done' || c === 'failed' || (c === 'none' && (!arena.discord || !arena.discord.token))) { arena.cloudDone = true; if (c === 'done') { const x = a.getExtra('fish'); if (x) { loadGame(x, true); F.say('Save loaded from the server', 'good'); } } }
+  }
+}
 function arenaTick() {                                          // gold is one pot: the camp's profile holds it, fishing reads and writes it
   const a = api(); if (!a) return;
   if (!arena.ready) { arena.ready = true; F.gold = a.gold() + arena.carry; if (arena.carry) a.setGold(F.gold); arena.last = F.gold; }
   else if (F.gold !== arena.last) { a.setGold(F.gold); arena.last = F.gold; } else { const g0 = a.gold(); if (g0 !== arena.last) { F.gold = g0; arena.last = g0; } }
+  if (!arena.dpending) discordSync(a);                           // (inside Discord the sign-in may still be going on: the server's save is not known yet)
   if (!arena.shown) return;
   const s = a.state(); a.panelOnly(s.phase === 'camp');
   if (s.phase === 'camp' && !s.modal) {                         // a menu was closed, or the mission is over: back to the dock
@@ -390,16 +400,24 @@ document.getElementById('goto').onchange = e => { const x = +e.target.value; if 
 document.getElementById('gold1').onclick = () => { F.gold += 1000; panel(); };
 let last = performance.now(), acc = 0;
 function loop(now) { const dt = clamp((now - last) / 1000, 0, .05) * speed; last = now; budget = 3; update(dt); try { draw(); } catch (e) { console.error(e); } requestAnimationFrame(loop); }
-window.PWB = { get info() { return model.info; }, lureScr: () => [480 + (F.rod.lure.x - camX) * PXU, lureY() - camY], O, B, P, F, SPR, CRE, build, refit, press(c) { pressed[c] = true; }, hold(c, v) { keys[c] = v !== false; }, get pic() { return pic; }, get model() { return model; }, get cam() { return { camX, camY }; }, get loc() { return loc; }, get owned() { return owned; }, arena, board, disembark, buyBoat, openCamp,
+window.PWB = { loadGame, get info() { return model.info; }, lureScr: () => [480 + (F.rod.lure.x - camX) * PXU, lureY() - camY], O, B, P, F, SPR, CRE, build, refit, press(c) { pressed[c] = true; }, hold(c, v) { keys[c] = v !== false; }, get pic() { return pic; }, get model() { return model; }, get cam() { return { camX, camY }; }, get loc() { return loc; }, get owned() { return owned; }, arena, board, disembark, buyBoat, openCamp,
   set(o) { if (o.helm != null) { P.mode = o.helm ? 'helm' : 'walk'; P.z = model.info.helm.z; } if (o.pz != null) { P.z = o.pz; P.y = o.py || 0; P.mode = 'walk'; P.ground = !o.py; } if (o.sea) O.setSea(o.sea); if (o.tod != null) O.tod = o.tod; if (o.loc) { loc = o.loc; if (loc === 'dock') B.place(DOCK.moor); camX = anchorX(); camV = 0; camY = 0; } if (o.owned != null) owned = !!o.owned; if (o.x != null) { B.place(o.x); camX = o.x; camV = 0; camY = 0; }
     if (o.build) { Object.assign(build, o.build); refit(); } if (o.thr != null) B.throttle = o.thr; if (o.amp != null) O.amp = o.amp; if (o.swim) { P.mode = 'swim'; P.wx = B.x + o.swim; P.wd = .3; } if (o.gold != null) F.gold = o.gold; } };
 /* ---------- progress: kept in this browser (localStorage), written every few seconds and when the page is hidden ---------- */
 const SAVE_KEY = 'horror-fishing-save-v1';
 let noSave = false;
-function saveGame() { if (noSave || (!arena.ready && !arena.failed)) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, owned, loc, pz: P.z, gold: F.gold, baits: F.baits, stats: F.stats, catch: F.catch, mounts: F.mounts, t: F.t, build, x: B.x, fuel: B.fuel, hp: B.hp, tod: O.tod })); } catch (e) { } }
-function loadGame() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!s || (s.v !== 1 && s.v !== 2)) return false;
+function saveGame() {
+  if (noSave || (!arena.ready && !arena.failed)) return;
+  const o = { v: 2, owned, loc, pz: P.z, gold: F.gold, baits: F.baits, stats: F.stats, catch: F.catch, mounts: F.mounts, t: F.t, build, x: B.x, fuel: B.fuel, hp: B.hp, tod: O.tod };
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(o)); } catch (e) { }
+  if (arena.discord && arena.cloudDone) {                        // under Discord the fishing rides in the camp's server save (no gold: that is the camp's)
+    const c = { v: 2, owned, baits: F.baits, stats: F.stats, catch: F.catch, mounts: F.mounts, build }, k = JSON.stringify(c), a = api();
+    if (a && k !== arena.extraKey) { arena.extraKey = k; try { a.setExtra('fish', c); } catch (e) { } }
+  }
+}
+function loadGame(obj, fromServer) { try { const s = obj || JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (!s || (s.v !== 1 && s.v !== 2)) return false;
     if (s.build) for (const k of SLOT_KEYS) if (Number.isInteger(s.build[k]) && s.build[k] >= 0 && s.build[k] < SLOTS[k].tiers.length) build[k] = s.build[k];
-    if (Number.isFinite(s.gold)) F.gold = Math.max(0, s.gold); if (s.baits && typeof s.baits === 'object') for (const k of Object.keys(F.baits)) if (Number.isFinite(s.baits[k])) F.baits[k] = Math.max(0, Math.floor(s.baits[k]));
+    if (Number.isFinite(s.gold) && !fromServer) F.gold = Math.max(0, s.gold); if (s.baits && typeof s.baits === 'object') for (const k of Object.keys(F.baits)) if (Number.isFinite(s.baits[k])) F.baits[k] = Math.max(0, Math.floor(s.baits[k]));
     for (const k of Object.keys(F.stats)) if (Number.isFinite((s.stats || {})[k])) F.stats[k] = s.stats[k]; if (Array.isArray(s.catch)) F.catch = s.catch.filter(c => c && FISH[c.id] || c && CRITTERS[c.id]).slice(0, 60); if (Array.isArray(s.mounts)) F.mounts = s.mounts.filter(c => c && (FISH[c.id] || CRITTERS[c.id])).slice(0, 8);
     if (Number.isFinite(s.t)) F.t = s.t; if (Number.isFinite(s.x)) B.place(clamp(s.x, 4, 2390)); if (Number.isFinite(s.tod)) O.tod = s.tod;
     if (s.v === 2) { owned = !!s.owned; loc = owned && s.loc === 'sea' ? 'sea' : 'dock'; } else { owned = true; loc = 'sea'; arena.carry = Math.max(0, Math.floor(s.gold) || 0); }       // a save from before the docks has a boat already, and its gold goes into the shared pot
@@ -409,6 +427,8 @@ const saved = loadGame();
 if (!saved) { F.gold = 0; O.tod = .42; P.z = DOCK.startX; camX = P.z; B.place(DOCK.moor); F.say('The docks. Fish off the pier end, take missions at the cart, buy a boat at the boatyard', 'good'); }
 refit(); if (saved) { B.fuel = clamp(+saved.fuel || B.stats.fuel, 0, B.stats.fuel); B.hp = clamp(+saved.hp || B.stats.hp, 1, B.stats.hp); F.say('Welcome back. Progress was kept', 'good'); }
 setTimeout(mountArena, 1200);
-setInterval(saveGame, 5000); addEventListener('pagehide', saveGame); document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
-{ const ng = document.getElementById('newgame'); let armed = 0; if (ng) ng.onclick = () => { if (!armed) { armed = 1; ng.textContent = 'Really erase? click again'; setTimeout(() => { armed = 0; ng.textContent = 'New game'; }, 4000); return; } try { localStorage.removeItem(SAVE_KEY); } catch (e) { } noSave = true; location.reload(); }; }
+initDiscord({ clientId: DISCORD_CLIENT_ID, onError: m => { F.say('Discord: ' + m, 'warn'); } }).then(d => { arena.dpending = false; if (d) { arena.discord = d; F.say('Discord: signed in as ' + d.name, 'good'); } });
+setInterval(saveGame, 5000); const saveAll = () => { saveGame(); if (arena.discord && arena.cloudDone) { const x = api(); if (x) try { x.saveNow(); } catch (e) { } } };       // leaving: push the server save now
+addEventListener('pagehide', saveAll); document.addEventListener('visibilitychange', () => { if (document.hidden) saveAll(); });
+{ const ng = document.getElementById('newgame'); let armed = 0; if (ng) ng.onclick = () => { if (!armed) { armed = 1; ng.textContent = 'Really erase? click again'; setTimeout(() => { armed = 0; ng.textContent = 'New game'; }, 4000); return; } try { localStorage.removeItem(SAVE_KEY); } catch (e) { } try { const a = api(); if (a && arena.discord) { a.setExtra('fish', null); a.saveNow(); } } catch (e) { } noSave = true; location.reload(); }; }
 requestAnimationFrame(loop);
